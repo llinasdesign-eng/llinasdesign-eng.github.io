@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Llinas — Fotografía</title>
+<meta name="description" content="LLINAS — portafolio de fotografía, 2026.">
+<meta property="og:title" content="Llinas — Fotografía">
+<meta property="og:description" content="Toda imagen comienza antes de ser imagen.">
+<meta property="og:image" content="img/og.jpg">
+<meta name="theme-color" content="#ffffff">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Ccircle cx=%228%22 cy=%228%22 r=%227%22 fill=%22%23EA5B0C%22/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Instrument+Serif:ital@0;1&family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body class="in-intro">
+<!-- versión 25 nov 2026 · 22:38 -->
+
+<!-- 1 · INTRO: blanco + LLINAS en naranja -->
+<section id="intro" class="intro" aria-labelledby="introQ">
+  <!-- Primer acercamiento: solo el círculo naranja (lo dibuja el juego) y la pregunta -->
+  <h1 class="sr-only" data-en="LLINAS — photography portfolio">LLINAS — portafolio de fotografía</h1>
+  <div class="intro-top">
+    <button class="mode-sw" type="button" role="switch" aria-checked="false" aria-label="Modo oscuro en inglés" data-en-label="Dark mode in English"><i></i></button>
+    <a class="skip" href="#inicio" data-en="Skip to portfolio">Saltar al portafolio</a>
+  </div>
+  <div class="intro-ui">
+    <p class="intro-q" id="introQ" data-en="How do you want to play?">¿Cómo quieres jugar?</p>
+    <div class="intro-play">
+      <button class="pill solid" id="playMusic" type="button" data-en="With music">Con música</button>
+      <button class="pill" id="playSilent" type="button" data-en="No music">Sin música</button>
+    </div>
+  </div>
+</section>
+
+<!-- 2 · JUEGO -->
+<section id="play" class="play" tabindex="-1" aria-label="Juego: la pelota salta al ritmo. Toca la pantalla o pulsa Espacio para saltar. Escape para saltar al portafolio." data-en-label="Game: the ball jumps to the beat. Tap the screen or press Space to jump. Escape to skip to the portfolio." hidden>
+  <canvas id="cv" aria-hidden="true"></canvas>
+  <div class="hud">
+    <span class="hud-name">LLINAS</span>
+    <span class="hud-score"><b id="score">0</b> <i id="combo"></i></span>
+    <span class="hud-right"><button class="hud-pause" id="pauseBtn" type="button" aria-label="Pausar juego" data-en-label="Pause game"><i></i><i></i></button><button class="mode-sw" type="button" role="switch" aria-checked="false" aria-label="Modo oscuro en inglés" data-en-label="Dark mode in English"><i></i></button><a class="skip-in" href="#inicio" data-en="Skip to portfolio">Saltar al portafolio</a></span>
+  </div>
+  <p class="calib" id="calibText" hidden></p>
+  <!-- Animación de toque sobre el círculo naranja -->
+  <div class="tap-hint" id="tapHint" hidden aria-hidden="true">
+    <span class="th-ring"></span><span class="th-ring r2"></span>
+    <svg class="th-hand" viewBox="0 0 48 48"><path d="M19 22V9.5a3.5 3.5 0 0 1 7 0V21l7.6 1.6a4 4 0 0 1 3.1 4.4l-1.4 11A6 6 0 0 1 29.4 43h-7.2a6 6 0 0 1-4.8-2.4l-6.6-8.8a3.2 3.2 0 0 1 4.6-4.4L19 30z"/></svg>
+    <span class="th-label" data-en="Tap to start">Toca para empezar</span>
+  </div>
+  <!-- Mini tutorial de controles -->
+  <div class="tut" id="tut" hidden role="status">
+    <p class="tut-title" data-en="Jump with">Salta con</p>
+    <div class="tut-icons">
+      <div class="tut-item only-touch"><div class="ic"><svg class="t-hand" viewBox="0 0 48 48"><path d="M19 22V9.5a3.5 3.5 0 0 1 7 0V21l7.6 1.6a4 4 0 0 1 3.1 4.4l-1.4 11A6 6 0 0 1 29.4 43h-7.2a6 6 0 0 1-4.8-2.4l-6.6-8.8a3.2 3.2 0 0 1 4.6-4.4L19 30z"/></svg><span class="t-rip"></span></div><span data-en="One tap">Un toque</span></div>
+      <div class="tut-item only-mouse"><div class="ic"><svg class="t-mouse" viewBox="0 0 48 48"><rect x="12" y="5" width="24" height="38" rx="12"/><path class="t-btn" d="M24 5v15H12v-3A12 12 0 0 1 24 5z"/><path d="M24 5v15" /></svg></div><span data-en="Click">Clic</span></div>
+      <div class="tut-item only-mouse"><div class="ic"><kbd class="t-key" data-en="Space">Espacio</kbd></div><span data-en="Space bar">Barra espaciadora</span></div>
+    </div>
+    <p class="tut-try" data-en="Try it: make the ball jump">Pruébalo: haz saltar la pelota</p>
+    <p class="tut-ok" data-en="That’s it!">¡Así!</p>
+  </div>
+  <!-- Mientras llega el primer obstáculo: «¡Salta!» y los controles, al pulso de la música -->
+  <div class="jump-cue" id="jumpCue" hidden aria-hidden="true">
+    <p class="jc-word" data-en="Jump!">¡Salta!</p>
+    <div class="jc-icons">
+      <span class="jc-ic only-touch"><svg class="t-hand" viewBox="0 0 48 48"><path d="M19 22V9.5a3.5 3.5 0 0 1 7 0V21l7.6 1.6a4 4 0 0 1 3.1 4.4l-1.4 11A6 6 0 0 1 29.4 43h-7.2a6 6 0 0 1-4.8-2.4l-6.6-8.8a3.2 3.2 0 0 1 4.6-4.4L19 30z"/></svg><span class="jc-rip"></span></span>
+      <span class="jc-ic only-mouse"><svg class="t-mouse" viewBox="0 0 48 48"><rect x="12" y="5" width="24" height="38" rx="12"/><path class="t-btn" d="M24 5v15H12v-3A12 12 0 0 1 24 5z"/><path d="M24 5v15" /></svg></span>
+      <span class="jc-ic only-mouse"><kbd class="t-key" data-en="Space">Espacio</kbd></span>
+    </div>
+  </div>
+  <!-- Pausa -->
+  <div class="pause-ov" id="pauseOv" hidden role="dialog" aria-modal="true" aria-labelledby="pauseT">
+    <p class="pause-t" id="pauseT" data-en="Paused">Pausa</p>
+    <button class="pill solid" id="resumeBtn" type="button" data-en="Resume">Continuar</button>
+    <a class="pause-skip" href="#inicio" data-en="Skip to portfolio">Saltar al portafolio</a>
+  </div>
+  <p class="hint" id="hint" hidden aria-hidden="true"></p>
+  <p class="final" id="final" aria-hidden="true"></p>
+  <div class="progress" id="progress" aria-hidden="true"><i></i></div>
+  <p class="sr-only" id="playLive" aria-live="polite"></p>
+</section>
+
+<!-- Música: un círculo que palpita abre la playlist (un solo reproductor, siempre presente) -->
+<nav class="orb-menu" id="orbMenu" aria-label="Música, contacto y redes" data-en-label="Music, contact and social" hidden>
+  <div class="music-panel" role="group" aria-label="Música" data-en-label="Music">
+    <button class="mp-play" id="musicToggle" type="button" aria-pressed="false">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path class="i-play" d="M4 2.5v11l9-5.5z"/><path class="i-pause" d="M3.5 2.5h3v11h-3zM9.5 2.5h3v11h-3z"/></svg>
+      <span id="musicLabel">Música</span>
+    </button>
+    <button class="mp-mute" id="muteBtn" type="button" aria-pressed="false" aria-label="Silenciar">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6h3l4-3.5v11L5 10H2z"/><path class="i-wave" d="M11 5.2a4 4 0 0 1 0 5.6M12.8 3.5a6.4 6.4 0 0 1 0 9" fill="none" stroke="currentColor" stroke-width="1.4"/><path class="i-x" d="M11 6l4 4M15 6l-4 4" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>
+    </button>
+    <input class="mp-vol" id="vol" type="range" min="0" max="1" step="0.01" aria-label="Volumen" data-en-label="Volume">
+  </div>
+  <ul id="orbList"></ul>
+</nav>
+<button class="orb" id="musicBtn" type="button" aria-expanded="false" aria-controls="orbMenu" aria-label="Menú: música, contacto e Instagram">
+  <span class="orb-ring" aria-hidden="true"></span><span class="orb-core" aria-hidden="true"></span>
+</button>
+
+<!-- 3 · PORTAFOLIO: una página por fotografía -->
+<div class="site" id="site">
+  <header class="bar">
+    <a class="bar-name" href="#inicio">LLINAS<span class="pulse-dot" aria-hidden="true"></span></a>
+    <span class="bar-count" id="count" role="status" aria-live="off">00 / 22</span>
+    <span class="bar-right">
+      <button class="mode-sw" type="button" role="switch" aria-checked="false" aria-label="Modo oscuro en inglés" data-en-label="Dark mode in English"><i></i></button>
+      <button class="bar-play" id="barPlay" type="button"><b data-en="Play">Jugar</b> <span aria-hidden="true">↻</span></button>
+      <button class="bar-menu" id="menuBtn" type="button" aria-expanded="false" aria-controls="menu">Índice</button>
+    </span>
+  </header>
+
+  <nav class="menu" id="menu" aria-label="Índice del portafolio" data-en-label="Portfolio index" hidden>
+    <ol id="menuList"></ol>
+  </nav>
+
+  <main id="pages" class="pages"></main>
+  <div class="scrollbar" aria-hidden="true"><i id="scrollFill"></i></div>
+</div>
+
+<!-- Vista ampliada de una foto (completa, sin nada encima) -->
+<div class="zoom" id="zoom" role="dialog" aria-modal="true" aria-label="Fotografía ampliada" data-en-label="Enlarged photograph" hidden>
+  <button class="zoom-close" id="zoomClose" type="button" data-en="Close">Cerrar</button>
+  <button class="zoom-nav prev" id="zoomPrev" type="button" aria-label="Foto anterior" data-en-label="Previous photo">←</button>
+  <figure class="zoom-fig"><img id="zoomImg" alt=""></figure>
+  <button class="zoom-nav next" id="zoomNext" type="button" aria-label="Foto siguiente" data-en-label="Next photo">→</button>
+  <p class="zoom-cap" id="zoomCap"></p>
+</div>
+<div class="cursor" id="cursor" aria-hidden="true"></div>
+<span class="dot" id="dot" aria-hidden="true"></span>
+
+<script src="js/i18n.js"></script>
+<script src="js/config.js"></script>
+<script src="js/music.js"></script>
+<script src="js/game.js"></script>
+<script src="js/metodologia.js"></script>
+<script src="js/site.js"></script>
+</body>
+</html>
