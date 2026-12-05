@@ -266,80 +266,48 @@
     if (open) { reveal(); cap.scrollIntoView({ behavior: RM ? 'auto' : 'smooth', block: 'start' }); }
   });
 
-  /* ---------- Música en eco ----------
-     La canción del portafolio, lejana: retardo con repeticiones, filtro y una reverberación.
-     Si se llegó deslizando con la música sonando, sigue desde el mismo punto. */
+  /* ---------- Música de Ecos de olvido ----------
+     La canción tal cual, sin filtros. Si se llegó deslizando con música, sigue desde el segundo
+     exacto en que iba durante el cruce y sigue subiendo hasta el volumen elegido. */
   const SND = (() => {
-    let audio = null, ac = null, master = null, on = false;
     const btn = $('#snd');
-    let pref = { t: 0, vol: .8 };
-    try { const v = parseFloat(localStorage.getItem('llinas-vol')); if (!isNaN(v)) pref.vol = v; } catch (e) {}
+    let audio = null, ac = null, g = null, on = false;
+    const vol = () => { try { if (localStorage.getItem('llinas-mute') === '1') return 0; const v = parseFloat(localStorage.getItem('llinas-vol')); return isNaN(v) ? .8 : v; } catch (e) { return .8; } };
     function build() {
       if (audio) return;
-      audio = new Audio('../audio/llinas-intro.mp4'); audio.loop = true; audio.preload = 'auto';
-      try {
-        ac = new (window.AudioContext || window.webkitAudioContext)();
-        const src = ac.createMediaElementSource(audio);
-        master = ac.createGain(); master.gain.value = 0;
-        const dry = ac.createGain(); dry.gain.value = .32;
-        const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1500;
-        const d = ac.createDelay(2); d.delayTime.value = .38;
-        const fb = ac.createGain(); fb.gain.value = .55;
-        const dl = ac.createBiquadFilter(); dl.type = 'lowpass'; dl.frequency.value = 1100;
-        const wet = ac.createGain(); wet.gain.value = .55;
-        // reverberación: respuesta de ruido que se apaga en ~3 s
-        const len = ac.sampleRate * 3, ir = ac.createBuffer(2, len, ac.sampleRate);
-        for (let c = 0; c < 2; c++) { const ch = ir.getChannelData(c); for (let i = 0; i < len; i++) ch[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.6); }
-        const cv = ac.createConvolver(); cv.buffer = ir; const rv = ac.createGain(); rv.gain.value = .5;
-        src.connect(lp); lp.connect(dry); dry.connect(master);
-        lp.connect(d); d.connect(dl); dl.connect(fb); fb.connect(d); dl.connect(wet); wet.connect(master);
-        lp.connect(cv); cv.connect(rv); rv.connect(master);
-        master.connect(ac.destination);
-      } catch (e) { ac = null; }
+      audio = new Audio('audio/ecos-de-olvido.m4a'); audio.loop = true; audio.preload = 'auto';
+      try { ac = new (window.AudioContext || window.webkitAudioContext)(); const src = ac.createMediaElementSource(audio); g = ac.createGain(); g.gain.value = 0; src.connect(g); g.connect(ac.destination); }
+      catch (e) { ac = null; }
     }
-    const panel = $('#sndPanel'), pPlay = $('#sndPlay'), vol = $('#sndVol');
-    function paint() {
-      btn.classList.toggle('on', on); pPlay.setAttribute('aria-pressed', String(on));
-      $('#sndLabel').textContent = on ? I18N.t('Pausar', 'Pause') : I18N.t('Reproducir', 'Play');
-      vol.value = pref.vol; vol.style.setProperty('--v', pref.vol * 100 + '%');
+    function ramp(to, sec, from) {
+      if (ac) { const now = ac.currentTime; g.gain.cancelScheduledValues(now); g.gain.setValueAtTime(from != null ? from : g.gain.value, now); g.gain.linearRampToValueAtTime(to, now + sec); }
+      else audio.volume = to;
     }
-    I18N.on(paint);
-    function setVol(v) {
-      pref.vol = Math.max(0, Math.min(1, v));
-      try { localStorage.setItem('llinas-vol', pref.vol); localStorage.setItem('llinas-mute', pref.vol ? '0' : '1'); } catch (e) {}
-      if (on && ac) master.gain.setTargetAtTime(pref.vol, ac.currentTime, .08); else if (on && audio) audio.volume = pref.vol * .5;
-      paint();
-    }
-    async function play(fromT) {
+    function paint() { btn.setAttribute('aria-pressed', String(on)); btn.classList.toggle('on', on); }
+    async function play(fromT, fromK) {
       build();
       if (fromT != null) try { audio.currentTime = fromT; } catch (e) {}
       try {
         if (ac && ac.state === 'suspended') await ac.resume();
-        await audio.play(); on = true;
-        const v = pref.vol || .8;
-        if (ac) { master.gain.cancelScheduledValues(ac.currentTime); master.gain.setValueAtTime(master.gain.value, ac.currentTime); master.gain.linearRampToValueAtTime(v, ac.currentTime + 2.5); }
-        else audio.volume = v * .5;
+        await audio.play(); on = true; btn.classList.remove('ask');
+        const v = vol();
+        if (fromK != null) { ramp(v * fromK, .25, 0); setTimeout(() => on && ramp(v, 3.5), 260); }   // retoma el nivel del cruce y sigue subiendo
+        else ramp(v, 1.6, 0);
       } catch (e) { on = false; btn.classList.add('ask'); }
       paint();
     }
     function stop() {
-      if (!audio) return; on = false; paint();
-      if (ac) { master.gain.setTargetAtTime(0, ac.currentTime, .4); setTimeout(() => { if (!on) audio.pause(); }, 1600); } else audio.pause();
+      if (!audio) return; on = false; paint(); ramp(0, .6);
+      setTimeout(() => { if (!on) audio.pause(); }, 650);
     }
-    function openPanel(open) { panel.hidden = !open; btn.setAttribute('aria-expanded', String(open)); }
-    btn.addEventListener('click', e => { e.stopPropagation(); btn.classList.remove('ask'); openPanel(panel.hidden); });
-    pPlay.addEventListener('click', () => { on ? stop() : play(); });
-    vol.addEventListener('input', () => setVol(+vol.value));
-    addEventListener('pointerdown', e => { if (!panel.hidden && !e.target.closest('.snd-wrap')) openPanel(false); });
-    addEventListener('keydown', e => { if (e.key === 'Escape' && !panel.hidden) { openPanel(false); btn.focus(); } });
+    btn.addEventListener('click', () => { on ? stop() : play(); });
     paint();
-    return { play, get on() { return on; } };
+    return { play };
   })();
   try {
-    const m = JSON.parse(sessionStorage.getItem('ecos-music') || 'null'); sessionStorage.removeItem('ecos-music');
-    if (m && m.vol > 0 && Date.now() - m.at < 15000) SND.play(m.t + (Date.now() - m.at) / 1000);
+    const m = JSON.parse(sessionStorage.getItem('ecos-song') || 'null'); sessionStorage.removeItem('ecos-song'); sessionStorage.removeItem('ecos-music');
+    if (m && Date.now() - m.at < 15000) SND.play(m.t + (Date.now() - m.at) / 1000, m.k);
   } catch (e) {}
-
 
   try { sessionStorage.removeItem('ecos-in'); } catch (e) {}
   document.addEventListener('click', e => {

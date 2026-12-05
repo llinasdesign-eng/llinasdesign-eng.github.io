@@ -32,17 +32,18 @@ html.dark .es{display:none!important}
 .mode-sw i{position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:currentColor;transition:transform .35s cubic-bezier(.3,.7,.2,1.2)}
 .mode-sw[aria-checked="true"] i{transform:translateX(16px)}
 .mode-sw::before{content:"";position:absolute;inset:-12px -6px}
-.snd{display:inline-flex;align-items:center;gap:8px;border:0;background:none;padding:14px 0;cursor:pointer;font:600 14px/1 var(--text);color:inherit}
-.snd b{font-weight:inherit}
-.snd-bars{display:inline-flex;align-items:flex-end;gap:2px;height:13px}
-.snd-bars i{width:3px;height:4px;background:currentColor;border-radius:1px}
-.snd.on .snd-bars i{background:var(--orange);animation:sndB 1.1s ease-in-out infinite}
-.snd.on .snd-bars i:nth-child(2){animation-delay:.18s}.snd.on .snd-bars i:nth-child(3){animation-delay:.36s}
-@keyframes sndB{0%,100%{height:4px}50%{height:13px}}
-.snd.ask{color:var(--orange)}
-.snd.ask .snd-bars i{background:var(--orange);animation:sndB 1.6s ease-in-out infinite}
+.snd{position:relative;width:38px;height:22px;border-radius:999px;border:2px solid currentColor;background:none;color:inherit;padding:0;cursor:pointer;flex:none;display:grid;place-items:center;transition:color .3s}
+.snd::before{content:"";position:absolute;inset:-12px -6px}
+.snd-bars{display:flex;align-items:center;gap:2px;height:10px}
+.snd-bars b{width:2px;height:4px;border-radius:1px;background:currentColor}
+.snd.on{color:var(--orange)}
+.snd.on .snd-bars b{animation:sndB 1.1s ease-in-out infinite}
+.snd.on .snd-bars b:nth-child(2){animation-delay:.18s}.snd.on .snd-bars b:nth-child(3){animation-delay:.36s}
+@keyframes sndB{0%,100%{height:3px}50%{height:10px}}
+.snd.ask{color:var(--orange);animation:sndAsk 1.6s ease-in-out infinite}
+@keyframes sndAsk{50%{box-shadow:0 0 0 4px rgba(234,91,12,.18)}}
 .snd:hover{opacity:.6}
-@media (max-width:560px){.snd b{display:none}.bar-count{font-size:12px}}
+@media (max-width:560px){.bar-count{font-size:12px}}
 @media (max-width:480px){.bar-right .bar-menu{display:none}}
 
 /* ---------- Páginas (como las del portafolio) ---------- */
@@ -203,22 +204,6 @@ html.opened .sun{cursor:grab}
 .lens.drag{cursor:grabbing}
 .lens.home,.lens-bf.home{transition:transform 1.2s cubic-bezier(.65,0,.25,1)}
 @supports not ((backdrop-filter:invert(1)) or (-webkit-backdrop-filter:invert(1))){.lens-bf{display:none}.lens{mix-blend-mode:normal}}
-
-/* Sonido: panel como el del menú de la bolita (reproducir + volumen) */
-.snd-wrap{position:relative;display:inline-flex}
-.snd-panel{position:absolute;right:-8px;top:calc(100% + 4px);display:flex;align-items:center;gap:8px;padding:8px;border-radius:999px;background:#fff;
-  box-shadow:0 0 0 1px rgba(0,0,0,.08),0 8px 24px rgba(0,0,0,.22);animation:pop .4s cubic-bezier(.2,.9,.3,1.3) both;white-space:nowrap}
-@keyframes pop{from{opacity:0;transform:translateY(-6px) scale(.96)}}
-.mp-play{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 16px 0 12px;border:0;border-radius:999px;background:var(--orange);color:var(--ink);font:600 14px/1 var(--text);cursor:pointer}
-.mp-play:hover{background:var(--ink);color:#fff}
-.mp-play svg{width:16px;height:16px;fill:currentColor}
-.mp-play .i-pause,.mp-play[aria-pressed=true] .i-play{display:none}.mp-play[aria-pressed=true] .i-pause{display:inline}
-.mp-vol{-webkit-appearance:none;appearance:none;width:110px;height:44px;background:transparent;cursor:pointer;margin:0 6px 0 2px}
-.mp-vol::-webkit-slider-runnable-track{height:4px;border-radius:4px;background:linear-gradient(90deg,var(--orange) var(--v,80%),#ddd var(--v,80%))}
-.mp-vol::-moz-range-track{height:4px;border-radius:4px;background:#ddd}.mp-vol::-moz-range-progress{height:4px;border-radius:4px;background:var(--orange)}
-.mp-vol::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;margin-top:-7px;border-radius:50%;background:var(--ink);border:0}
-.mp-vol::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:var(--ink);border:0}
-.mp-vol:focus-visible{outline:3px solid var(--orange);outline-offset:2px;border-radius:8px}
 
 /* Saltar la animación (solo si ya se vio una vez): la flecha del inicio del portafolio */
 .skip-cue{position:fixed;z-index:70;left:var(--pad);bottom:24px;display:inline-flex;align-items:center;gap:12px;min-height:44px;padding:0;border:0;background:none;color:var(--ink);cursor:pointer;
