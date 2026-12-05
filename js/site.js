@@ -85,14 +85,30 @@
   const photos = pages.filter(p => p.classList.contains('photo') && !p.classList.contains('empty'));
   const ids = pages.map(p => p.id);
   const names = [[C.coverWord || C.name], ...PAGES.map((p, i) => (p.img || p.src) ? [p.name || (p.words || []).join(' · ') || `Fotografía ${pad(i + 1)}`, p.nameEn || (p.words || []).join(' · ') || `Photograph ${pad(i + 1)}`] : [`Fotografía ${pad(i + 1)} (espacio)`, `Photograph ${pad(i + 1)} (space)`]), ['Sobre mí', 'About me'], ['Mi metodología de trabajo', 'My working methodology'], ['Contacto', 'Contact']];
-  $('#menuList').innerHTML = ids.map((id, i) => `<li style="--i:${i}"><a href="#${id}"><span>${pad(i)}</span>${TX(names[i][0], names[i][1])}</a></li>`).join('');
+  // Índice: Inicio · Proyectos (desplegable con todas las fotos en orden) · Sobre mí · Metodología · Contacto
+  const photoIdx = ids.map((id, i) => i).filter(i => pages[i].classList.contains('photo'));
+  const restIdx = ids.map((id, i) => i).filter(i => i > 0 && !pages[i].classList.contains('photo'));
+  const item = (i, n, k) => `<li style="--i:${k}"><a href="#${ids[i]}"><span>${n}</span>${TX(names[i][0], names[i][1] || names[i][0])}</a></li>`;
+  $('#menuList').innerHTML =
+    item(0, pad(0), 0) +
+    `<li class="m-group" style="--i:1"><button class="m-toggle" id="projToggle" type="button" aria-expanded="false" aria-controls="projList"><span>${pad(1)}</span>${TX('Proyectos', 'Projects')}<i class="m-caret" aria-hidden="true"></i></button>` +
+    `<ol class="m-sub" id="projList" hidden>${photoIdx.map((i, k) => item(i, pad(k + 1), k)).join('')}</ol></li>` +
+    restIdx.map((i, k) => item(i, pad(k + 2), k + 2)).join('');
+  const projToggle = $('#projToggle'), projList = $('#projList');
+  function toggleProj(open) {
+    projList.hidden = !open; projToggle.setAttribute('aria-expanded', String(open));
+    projToggle.closest('.m-group').classList.toggle('open', open);
+  }
+  projToggle.addEventListener('click', () => toggleProj(projList.hidden));
+  // Con teclado (Enter/Espacio) el foco entra a la lista; con el mouse se queda en «Proyectos»
+  projToggle.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && projList.hidden) { e.preventDefault(); toggleProj(true); const f = projList.querySelector('a'); f && f.focus({ preventScroll: true }); } });
 
   /* ---------- Índice ---------- */
   const menu = $('#menu'), menuBtn = $('#menuBtn');
   function toggleMenu(open) {
     menu.hidden = !open; root.classList.toggle('menu-open', !!open); menuBtn.setAttribute('aria-expanded', String(open));
     paintMenuBtn();
-    if (open) menu.querySelector('a').focus();
+    if (open) { toggleProj(false); menu.querySelector('a').focus(); }
   }
   function paintMenuBtn() { menuBtn.textContent = menu.hidden ? T('Índice', 'Index') : T('Cerrar', 'Close'); }
   paintMenuBtn(); I18N.on(paintMenuBtn);
