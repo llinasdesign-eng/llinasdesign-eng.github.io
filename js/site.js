@@ -316,6 +316,8 @@
   }
   $('#pages').addEventListener('click', e => { const a = e.target.closest('a[href^="#"]'); if (a) { e.preventDefault(); go(a.getAttribute('href').slice(1), true); } });
 
+  // Escribe una variable CSS solo si cambió (evita recalcular estilos sin necesidad)
+  function setVar(el, k, v) { const c = el._v || (el._v = {}); if (c[k] === v) return; c[k] = v; el.style.setProperty(k, v); }
   /* ---------- Bucle de scroll: fotos fijas que aparecen y se van ---------- */
   let active = -1;
   const fill = $('#scrollFill');
@@ -327,8 +329,11 @@
     // Freno: mientras entra una foto nueva (bajando) el scroll tiene velocidad máxima,
     // para que su aparición se vea completa. Los saltos del menú no frenan.
     let bk = 0;
-    if (!reduce) for (const pg of photos) {
-      const t = pg.getBoundingClientRect().top / vh;          // 1 = asomando abajo, 0 = ya fija
+    // Rendimiento: se leen todas las medidas juntas (una sola vez por cuadro) y luego se escribe
+    const rects0 = pages.map(pg => pg.getBoundingClientRect());
+    if (!reduce) for (let i = 0; i < pages.length; i++) {
+      if (!pages[i].classList.contains('photo') || pages[i].classList.contains('empty')) continue;
+      const t = rects0[i].top / vh;                          // 1 = asomando abajo, 0 = ya fija
       if (t > 1.02 || t < -0.25) continue;
       bk = Math.max(bk, t > 0.85 ? (1.02 - t) / 0.17 : t < 0 ? 1 + t / 0.25 : 1);
     }
@@ -344,15 +349,17 @@
       if (Math.abs(target - cur) < 0.6) { cur = target; smoothing = false; jump = false; }
       scrollTo(0, cur);
     }
+    const moved = smoothing || scrollY !== lastY;
     const y = scrollY;
     vel = y - lastY; lastY = y;
     speed = speed * 0.8 + Math.abs(vel) * 0.2;
     fastK += ((speed > 34 ? 1 : 0) - fastK) * (speed > 34 ? 0.35 : 0.08);   // rápido = sin desvanecido
     zoomK += (Math.min(1, speed / 18) - zoomK) * (speed > 1 ? 0.12 : 0.05);   // zoom que sigue al scroll
-    const mx = maxScroll(); fill.style.setProperty('--p', mx > 0 ? (y / mx).toFixed(4) : 0);
+    const mx = maxScroll(); setVar(fill, '--p', mx > 0 ? (y / mx).toFixed(4) : '0');
+    const rects = moved ? pages.map(pg => pg.getBoundingClientRect()) : rects0;
 
     for (let i = 0; i < pages.length; i++) {
-      const pg = pages[i], r = pg.getBoundingClientRect();
+      const pg = pages[i], r = rects[i];
       if (r.top <= vh / 2 && r.bottom > vh / 2 && active !== i) setActive(i);
       if (r.bottom < -vh * 0.2 || r.top > vh * 1.2) { if (pg._o !== undefined) pg._o = 0; continue; }
       const a = clamp(1 - r.top / vh), p = clamp(-r.top / Math.max(1, r.height - vh));
@@ -369,15 +376,15 @@
         oo += (1 - oo) * fastK; ss += (1 - ss) * fastK;
         if (fastK > 0.5) { pg._o = Math.max(pg._o, o); }
         if (!reduce) ss *= 1 + 0.045 * zoomK;                                   // leve zoom mientras giras la rueda
-        pg.style.setProperty('--o', oo.toFixed(3)); pg.style.setProperty('--s', ss.toFixed(4));
+        setVar(pg, '--o', oo.toFixed(3)); setVar(pg, '--s', ss.toFixed(4));
       } else if (pg.classList.contains('about')) {
         // Sobre mí: escenario fijo; el texto aparece línea por línea mientras bajas
-        pg.style.setProperty('--ap', reduce ? 1 : p.toFixed(4));
+        setVar(pg, '--ap', reduce ? '1' : p.toFixed(4));
       } else if (pg.classList.contains('cover')) {
         const k = reduce ? 0 : easeIn(p);
-        pg.style.setProperty('--cs', (1 - 0.45 * k).toFixed(4));
-        pg.style.setProperty('--co', (1 - clamp((p - 0.55) / 0.45)).toFixed(3));
-        pg.style.setProperty('--ci', (1 - clamp(p / 0.35)).toFixed(3));
+        setVar(pg, '--cs', (1 - 0.45 * k).toFixed(4));
+        setVar(pg, '--co', (1 - clamp((p - 0.55) / 0.45)).toFixed(3));
+        setVar(pg, '--ci', (1 - clamp(p / 0.35)).toFixed(3));
       }
     }
   }
@@ -453,7 +460,7 @@
       cursor.classList.toggle('on', on);
       cursor.classList.toggle('big', on && !!e.target.closest('a,button,.photo .ph img'));
     });
-    (function loop() { cx += (mouseX - cx) * 0.22; cy += (mouseY - cy) * 0.22; cursor.style.transform = `translate(${cx}px,${cy}px)`; requestAnimationFrame(loop); })();
+    (function loop() { const dx = mouseX - cx, dy = mouseY - cy; if (Math.abs(dx) + Math.abs(dy) > 0.1) { cx += dx * 0.22; cy += dy * 0.22; cursor.style.transform = `translate3d(${cx}px,${cy}px,0)`; } requestAnimationFrame(loop); })();
   }
 
   /* ---------- La puerta de la «N» y la pelota negra del portafolio ----------
@@ -562,12 +569,12 @@
   // El círculo de música late con los bajos y el punto de LLINAS (arriba a la izquierda) con los graves
   function pulseLoop() {
     praf = requestAnimationFrame(pulseLoop);
-    const b = MUSIC.beat(performance.now()), f = MUSIC.bands();
-    root.style.setProperty('--beat', ((1 - (b - Math.floor(b))) ** 3).toFixed(3));
-    root.style.setProperty('--bass', f.bass.toFixed(3));
-    root.style.setProperty('--low', f.low.toFixed(3));
+    const f = MUSIC.bands(), bass = f.bass.toFixed(2), low = f.low.toFixed(2);
+    // Rendimiento: solo cambian los elementos que laten (no toda la página)
+    document.querySelectorAll('.orb-core,.m-mi').forEach(el => setVar(el, '--bass', bass));
+    document.querySelectorAll('.pulse-dot').forEach(el => setVar(el, '--low', low));
   }
-  function syncPulse() { cancelAnimationFrame(praf); if (MUSIC.playing && !reduce) pulseLoop(); else ['--beat', '--bass', '--low'].forEach(v => root.style.setProperty(v, 0)); }
+  function syncPulse() { cancelAnimationFrame(praf); if (MUSIC.playing && !reduce) pulseLoop(); else document.querySelectorAll('.orb-core,.m-mi,.pulse-dot').forEach(el => { setVar(el, '--bass', '0'); setVar(el, '--low', '0'); }); }
   MUSIC.on(() => syncPulse());
 
   /* ---------- Intro, juego y entrada ---------- */
