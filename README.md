@@ -43,3 +43,14 @@ Se agregaron las 12 fotos de «imagenes para agregar»: la 8 y la 9 van justo de
 ## Metodología (25 nov)
 - Página `#metodologia` entre «Sobre mí» y «Contacto» (`js/metodologia.js`): recorrido interactivo de 8 etapas. Al tocar un número se ve esa etapa con la misma diagramación (número, título, una frase, figura de puntos y quién participa: «Yo» o «Tú y yo»). El 07 es el punto de decisión (rombo).
 - Se avanza con las flechas, el teclado (← →) o deslizando en el celular. Bilingüe. Sin JavaScript se leen todas las etapas en orden.
+
+## Índice desplegable (4 dic)
+- «Índice» abre un panel con: DESIGN (portada), **Proyectos**, Sobre mí, Mi metodología de trabajo y Contacto.
+- **Proyectos** se despliega (+ / −) con la lista de todas las fotos en el orden de `PAGES` (`js/config.js`), numeradas 01, 02… Al agregar una foto en `PAGES` aparece sola en la lista.
+- Cada vez que se abre el índice, Proyectos arranca cerrado.
+
+## Ecos de olvido (4 dic)
+- Página propia en `ecos/` (https://llinasdesign-eng.github.io/ecos/). El portafolio no cambia: solo tiene dos enlaces nuevos, en el Índice («Ecos de olvido», por fuera de Proyectos) y en el menú del círculo que palpita.
+- Recorrido: entrada (círculo naranja: cada toque suelta una onda y una frase del libro) → la saga (I, II, III) → ECOS I · Reflejo (sinopsis en espejo que se endereza al mirarla) → anticipo (Prólogo y, desplegable, el comienzo del capítulo 1; un reloj quieto en las 4:17) → Léelo (tiendas y playlist).
+- Todo el contenido se edita en `ecos/ecos-config.js`, en español e inglés. Para activar una tienda (Amazon, Google Play, Apple Books, impreso), escribe su enlace en `url`. Para ECOS II y III, cambia `available`, `color` y agrega la portada.
+- El enlace de Hotmart lleva `?src=llinasweb` para ver en Hotmart las ventas que llegan desde la web.
