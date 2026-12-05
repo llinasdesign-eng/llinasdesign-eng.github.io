@@ -30,7 +30,8 @@
       <span class="pulse" aria-hidden="true"><i></i><i></i></span>
     </div>
     <p class="echo" id="echo" aria-live="polite"></p>
-    <p class="w bl hint" id="hint">${B({ es: 'Toca el círculo', en: 'Tap the circle' })}</p>
+    <p class="w bl hint" id="hint" data-s="0" aria-live="polite"><span class="h1">${B({ es: 'Toca el círculo', en: 'Tap the circle' })}</span><span class="h2">${B({ es: 'Arrastra el círculo', en: 'Drag the circle' })}</span></p>
+    <button class="skip-cue" id="skip" type="button" hidden><span class="sk-t">${B({ es: 'Saltar intro', en: 'Skip intro' })}</span><svg viewBox="0 0 40 24" aria-hidden="true"><path d="M2 12h34M27 3l9 9-9 9"/></svg></button>
     <a class="down" href="#saga" aria-label="Bajar a la saga" data-en-label="Scroll down to the saga">↓</a>
   </section>
 
@@ -127,17 +128,41 @@
     await wait(read);
     if (!keep) { echo.classList.add('hide'); await wait(RM ? 0 : 1100); }
   }
+  let introDone = false;
+  function openPage(complete) {
+    if (introDone) return; introDone = true;
+    if (complete) try { localStorage.setItem('ecos-visto', '1'); } catch (e) {}
+    html.classList.remove('intro', 'reading'); html.classList.add('opened');
+    playing = false; reveal(); startHint();
+  }
   async function runIntro() {
     playing = true; html.classList.add('reading');
-    for (let i = 0; i < E.echoes.length; i++) await say(i, i === E.echoes.length - 1);
-    html.classList.remove('intro', 'reading'); html.classList.add('opened');
-    playing = false; reveal();
+    // espera a que carguen las letras, para que las frases no cambien de forma al aparecer
+    try { await Promise.race([document.fonts.ready, wait(2500)]); } catch (e) {}
+    for (let i = 0; i < E.echoes.length; i++) { if (introDone) return; await say(i, i === E.echoes.length - 1); }
+    openPage(true);
   }
+  /* Saltar la animación: solo para quien ya la vio una vez (flecha abajo a la izquierda) */
+  const skip = $('#skip');
+  let seen = false; try { seen = localStorage.getItem('ecos-visto') === '1'; } catch (e) {}
+  if (intro && seen) skip.hidden = false;
+  skip.addEventListener('click', () => {
+    const ho = $('#handoff'); if (ho) { ho.getAnimations().forEach(a => a.finish()); }
+    html.classList.add('handed'); html.classList.remove('handoff');
+    skip.classList.add('gone'); openPage(false);
+  });
+  /* Pista: «Toca el círculo» → «Arrastra el círculo» → desaparece. Se muestra una sola vez:
+     cambia al tocar (o a los 4 s) y se va al arrastrar (o a los 5 s). */
+  const hint = $('#hint'); let hintT = 0;
+  function hintStep(n) { clearTimeout(hintT); if (+hint.dataset.s > n && n) return; hint.dataset.s = n;
+    if (n === 1) hintT = setTimeout(() => hintStep(2), 4000);
+    if (n === 2) hintT = setTimeout(() => hintStep(3), 5000); }
+  function startHint() { setTimeout(() => hintStep(1), RM ? 0 : 900); }
   sun.addEventListener('click', () => {
     if (dragged) { dragged = false; return; }   // fue un arrastre, no un toque
     ripple();
     if (html.classList.contains('intro')) { if (!playing) runIntro(); return; }
-    entry.classList.add('touched');
+    entry.classList.add('touched'); if (hint.dataset.s === '1') hintStep(2);
     shown = taps % E.echoes.length; taps++;
     echo.classList.remove('show', 'hide'); void echo.offsetWidth; paintEcho(); echo.classList.add('show');
   });
@@ -164,45 +189,48 @@
     // dos piezas que se mueven juntas: el filtro de lo que hay detrás y el naranja que lo tiñe
     lens = document.createElement('div'); lens.className = 'lens'; lens.setAttribute('aria-hidden', 'true');
     lensBf = document.createElement('div'); lensBf.className = 'lens-bf'; lensBf.setAttribute('aria-hidden', 'true');
-    for (const el of [lensBf, lens]) Object.assign(el.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
+    for (const el of [lensBf, lens]) Object.assign(el.style, { width: r.width + 'px', height: r.height + 'px' });
+    lens.dataset.x = r.left; lens.dataset.y = r.top; place(r.left, r.top);
     document.body.appendChild(lensBf); document.body.appendChild(lens); sun.classList.add('lifted');
-    new MutationObserver(() => { if (!lensBf) return; lensBf.style.left = lens.style.left; lensBf.style.top = lens.style.top; lensBf.className = 'lens-bf' + (lens.classList.contains('home') ? ' home' : '') + (lens.classList.contains('drag') ? ' drag' : ''); })
-      .observe(lens, { attributes: true, attributeFilter: ['style', 'class'] });
     lens.addEventListener('pointerdown', e => grab(e, lens));
   }
+  // posición con transform (la mueve la tarjeta gráfica, sin recalcular la página)
+  function place(x, y) {
+    lens.dataset.x = x; lens.dataset.y = y;
+    const t = `translate3d(${x}px,${y}px,0)`; lens.style.transform = t; lensBf.style.transform = t;
+  }
+  function mode(c) { for (const el of [lens, lensBf]) { el.classList.remove('home', 'drag'); if (c) el.classList.add(c); } }
   function goHome() {
     if (!lens) return;
-    const r = sun.getBoundingClientRect(), l = lens;
-    l.classList.add('home');
-    Object.assign(l.style, { left: r.left + 'px', top: r.top + 'px' });
-    setTimeout(() => { if (lens !== l) return; l.remove(); lensBf && lensBf.remove(); lens = null; lensBf = null; sun.classList.remove('lifted'); }, RM ? 0 : 1300);
+    const r = sun.getBoundingClientRect(), l = lens, b = lensBf;
+    mode('home'); place(r.left, r.top);
+    setTimeout(() => { if (lens !== l) return; l.remove(); b.remove(); lens = null; lensBf = null; sun.classList.remove('lifted'); }, RM ? 0 : 1300);
   }
   function grab(e, from) {
     if (html.classList.contains('intro') || e.button > 0) return;
     clearTimeout(homeTimer);
     const sx = e.clientX, sy = e.clientY;
-    let moving = false, ox = 0, oy = 0;
-    const startLeft = lens ? parseFloat(lens.style.left) : null, startTop = lens ? parseFloat(lens.style.top) : null;
-    if (lens) lens.classList.remove('home');
+    let moving = false, ox = 0, oy = 0, lw = 0, mraf = 0;
+    let startLeft = null, startTop = null;
+    if (lens) { const rr = lens.getBoundingClientRect(); startLeft = rr.left; startTop = rr.top; mode(''); place(startLeft, startTop); }
     try { from.setPointerCapture(e.pointerId); } catch (_) {}
     const move = ev => {
       const dx = ev.clientX - sx, dy = ev.clientY - sy;
       if (!moving && Math.hypot(dx, dy) < 6) return;
-      if (!moving) { moving = true; dragged = true; if (!lens) makeLens(); ox = parseFloat(lens.style.left); oy = parseFloat(lens.style.top); if (startLeft != null) { ox = startLeft; oy = startTop; } lens.classList.add('drag'); }
-      const w = lens.offsetWidth;
-      lens.style.left = Math.max(-w / 2, Math.min(innerWidth - w / 2, ox + dx)) + 'px';
-      lens.style.top = Math.max(-w / 2, Math.min(innerHeight - w / 2, oy + dy)) + 'px';
+      if (!moving) { moving = true; dragged = true; if (+hint.dataset.s >= 1 && hint.dataset.s !== '3') hintStep(3); if (!lens) makeLens(); ox = +lens.dataset.x; oy = +lens.dataset.y; if (startLeft != null) { ox = startLeft; oy = startTop; } mode('drag'); lw = lens.offsetWidth; }
+      const nx = Math.max(-lw / 2, Math.min(innerWidth - lw / 2, ox + dx)), ny = Math.max(-lw / 2, Math.min(innerHeight - lw / 2, oy + dy));
+      cancelAnimationFrame(mraf); mraf = requestAnimationFrame(() => place(nx, ny));
     };
     const up = () => {
       from.removeEventListener('pointermove', move); from.removeEventListener('pointerup', up); from.removeEventListener('pointercancel', up);
-      if (lens) { lens.classList.remove('drag'); homeTimer = setTimeout(goHome, HOME_MS); }
+      if (lens) { mode(''); homeTimer = setTimeout(goHome, HOME_MS); }
       if (!moving) dragged = false;
     };
     from.addEventListener('pointermove', move); from.addEventListener('pointerup', up); from.addEventListener('pointercancel', up);
   }
   sun.addEventListener('pointerdown', e => grab(e, sun));
   // Esc salta la entrada (accesibilidad)
-  addEventListener('keydown', e => { if (e.key === 'Escape' && html.classList.contains('intro')) { html.classList.remove('intro', 'reading'); html.classList.add('opened'); reveal(); } });
+  addEventListener('keydown', e => { if (e.key === 'Escape' && html.classList.contains('intro')) skip.click(); });
 
   /* ---------- 02 · La saga ---------- */
   let sel = 0;
@@ -232,8 +260,9 @@
 
   const more = $('#more'), cap = $('#cap1');
   more.addEventListener('click', () => {
-    const open = cap.hidden;
+    const open = cap.hidden, top0 = more.getBoundingClientRect().top;
     cap.hidden = !open; more.setAttribute('aria-expanded', String(open));
+    if (!open) { html.style.scrollBehavior = 'auto'; scrollBy(0, more.getBoundingClientRect().top - top0); html.style.scrollBehavior = ''; }
     if (open) { reveal(); cap.scrollIntoView({ behavior: RM ? 'auto' : 'smooth', block: 'start' }); }
   });
 
@@ -268,7 +297,19 @@
         master.connect(ac.destination);
       } catch (e) { ac = null; }
     }
-    function paint() { btn.setAttribute('aria-pressed', String(on)); btn.classList.toggle('on', on); }
+    const panel = $('#sndPanel'), pPlay = $('#sndPlay'), vol = $('#sndVol');
+    function paint() {
+      btn.classList.toggle('on', on); pPlay.setAttribute('aria-pressed', String(on));
+      $('#sndLabel').textContent = on ? I18N.t('Pausar', 'Pause') : I18N.t('Reproducir', 'Play');
+      vol.value = pref.vol; vol.style.setProperty('--v', pref.vol * 100 + '%');
+    }
+    I18N.on(paint);
+    function setVol(v) {
+      pref.vol = Math.max(0, Math.min(1, v));
+      try { localStorage.setItem('llinas-vol', pref.vol); localStorage.setItem('llinas-mute', pref.vol ? '0' : '1'); } catch (e) {}
+      if (on && ac) master.gain.setTargetAtTime(pref.vol, ac.currentTime, .08); else if (on && audio) audio.volume = pref.vol * .5;
+      paint();
+    }
     async function play(fromT) {
       build();
       if (fromT != null) try { audio.currentTime = fromT; } catch (e) {}
@@ -285,7 +326,13 @@
       if (!audio) return; on = false; paint();
       if (ac) { master.gain.setTargetAtTime(0, ac.currentTime, .4); setTimeout(() => { if (!on) audio.pause(); }, 1600); } else audio.pause();
     }
-    btn.addEventListener('click', () => { btn.classList.remove('ask'); on ? stop() : play(); });
+    function openPanel(open) { panel.hidden = !open; btn.setAttribute('aria-expanded', String(open)); }
+    btn.addEventListener('click', e => { e.stopPropagation(); btn.classList.remove('ask'); openPanel(panel.hidden); });
+    pPlay.addEventListener('click', () => { on ? stop() : play(); });
+    vol.addEventListener('input', () => setVol(+vol.value));
+    addEventListener('pointerdown', e => { if (!panel.hidden && !e.target.closest('.snd-wrap')) openPanel(false); });
+    addEventListener('keydown', e => { if (e.key === 'Escape' && !panel.hidden) { openPanel(false); btn.focus(); } });
+    paint();
     return { play, get on() { return on; } };
   })();
   try {
@@ -295,6 +342,12 @@
 
 
   try { sessionStorage.removeItem('ecos-in'); } catch (e) {}
+  document.addEventListener('click', e => {
+    const a = e.target.closest('a[href^="../"]'); if (!a || e.metaKey || e.ctrlKey || e.shiftKey || RM) return;
+    e.preventDefault(); const v = document.createElement('div'); v.className = 'veil-out'; document.body.appendChild(v);
+    requestAnimationFrame(() => v.classList.add('on')); setTimeout(() => { location.href = a.href; }, 480);
+  });
+  addEventListener('pageshow', e => { if (e.persisted) document.querySelectorAll('.veil-out').forEach(v => v.remove()); });
 
   I18N.apply(); reveal();
 })();
