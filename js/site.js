@@ -93,7 +93,8 @@
     item(0, pad(0), 0) +
     `<li class="m-group" style="--i:1"><button class="m-toggle" id="projToggle" type="button" aria-expanded="false" aria-controls="projList"><span>${pad(1)}</span>${TX('Proyectos', 'Projects')}<i class="m-caret" aria-hidden="true"></i></button>` +
     `<ol class="m-sub" id="projList" hidden>${photoIdx.map((i, k) => item(i, pad(k + 1), k)).join('')}</ol></li>` +
-    restIdx.map((i, k) => item(i, pad(k + 2), k + 2)).join('');
+    restIdx.map((i, k) => item(i, pad(k + 2), k + 2)).join('') +
+    `<li class="m-ecos" style="--i:${restIdx.length + 2}">${ECOS_SLIDE()}</li>`;
   const projToggle = $('#projToggle'), projList = $('#projList');
   function toggleProj(open) {
     projList.hidden = !open; projToggle.setAttribute('aria-expanded', String(open));
@@ -103,32 +104,95 @@
   // Con teclado (Enter/Espacio) el foco entra a la lista; con el mouse se queda en «Proyectos»
   projToggle.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && projList.hidden) { e.preventDefault(); toggleProj(true); const f = projList.querySelector('a'); f && f.focus({ preventScroll: true }); } });
 
+  /* ---------- Ecos de olvido: deslizar para entrar ----------
+     Una barra con la bolita naranja. Al llevarla al final, todo se desvanece
+     a blanco y se abre la entrada de Ecos (ecos/). Teclado: → o Enter. */
+  function ECOS_SLIDE() {
+    return `<div class="eslide" data-eslide><span class="es-rail" aria-hidden="true"></span><span class="es-fill" aria-hidden="true"></span><span class="es-label" aria-hidden="true">${TX('Ecos de olvido', 'Echoes of Oblivion')}</span>` +
+      `<span class="es-knob" role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="${esc(T('Desliza para entrar a Ecos de olvido', 'Slide to enter Echoes of Oblivion'))}" data-en-label="Slide to enter Echoes of Oblivion" data-es-label="${esc('Desliza para entrar a Ecos de olvido')}"><i aria-hidden="true">→</i></span></div>`;
+  }
+  function toEcos() {
+    if (document.querySelector('.ecos-veil')) return;
+    try { sessionStorage.setItem('ecos-in', '1'); } catch (e) {}
+    const v = document.createElement('div'); v.className = 'ecos-veil'; document.body.appendChild(v);
+    root.classList.add('to-ecos');
+    // Si suena la música: se vuelve eco mientras todo se desvanece, y sigue en Ecos desde ese punto
+    if (window.MUSIC && MUSIC.playing) try { MUSIC.echoOut(1500); } catch (e) { try { MUSIC.toggle(); } catch (e2) {} }
+    const rm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    requestAnimationFrame(() => v.classList.add('on'));
+    setTimeout(() => { location.href = 'ecos/'; }, rm ? 0 : 1500);
+  }
+  const hintTimers = new Map();
+  function slideHint(scope, open) {
+    clearTimeout(hintTimers.get(scope)); clearInterval(hintTimers.get(scope + 'i'));
+    const bar = scope.querySelector('[data-eslide]');
+    if (!bar || !open || reduce) { bar && bar.classList.remove('es-hint'); return; }
+    const run = () => { if (bar.classList.contains('drag') || bar.classList.contains('done')) return; const kn = bar.querySelector('.es-knob'); bar.style.setProperty('--hx', Math.round((bar.clientWidth - kn.offsetWidth - 8) * .42) + 'px'); bar.classList.remove('es-hint'); void bar.offsetWidth; bar.classList.add('es-hint'); };
+    hintTimers.set(scope, setTimeout(run, 650));
+    hintTimers.set(scope + 'i', setInterval(run, 6000));
+  }
+  function wireSlides(scope) {
+    scope.querySelectorAll('[data-eslide]').forEach(bar => {
+      if (bar.dataset.wired) return; bar.dataset.wired = '1';
+      const knob = bar.querySelector('.es-knob');
+      let x0 = 0, dx = 0, max = 0, drag = false, done = false;
+      const set = k => { bar.style.setProperty('--kx', k * (bar.clientWidth - knob.offsetWidth - 8) + 'px'); bar.style.setProperty('--k', k); knob.setAttribute('aria-valuenow', String(Math.round(k * 100))); };
+      const finish = () => { if (done) return; done = true; bar.classList.add('done'); set(1); setTimeout(toEcos, 180); };
+      knob.addEventListener('pointerdown', e => {
+        if (done) return; e.preventDefault(); e.stopPropagation();
+        drag = true; x0 = e.clientX; dx = 0; max = bar.clientWidth - knob.offsetWidth - 8;
+        bar.classList.add('drag'); knob.setPointerCapture(e.pointerId);
+      });
+      knob.addEventListener('pointermove', e => {
+        if (!drag) return; dx = Math.max(0, Math.min(max, e.clientX - x0)); set(max ? dx / max : 0);
+      });
+      const up = () => {
+        if (!drag) return; drag = false; bar.classList.remove('drag');
+        if (max && dx / max > .82) finish(); else set(0);
+      };
+      knob.addEventListener('pointerup', up); knob.addEventListener('pointercancel', up);
+      knob.addEventListener('click', e => e.stopPropagation());
+      knob.addEventListener('keydown', e => {
+        if (['ArrowRight', 'End', 'Enter', ' '].includes(e.key)) { e.preventDefault(); e.stopPropagation(); finish(); }
+      });
+    });
+  }
+
   /* ---------- Índice ---------- */
   const menu = $('#menu'), menuBtn = $('#menuBtn');
   function toggleMenu(open) {
     menu.hidden = !open; root.classList.toggle('menu-open', !!open); menuBtn.setAttribute('aria-expanded', String(open));
-    paintMenuBtn();
+    paintMenuBtn(); slideHint(menu, open);
     if (open) { toggleProj(false); menu.querySelector('a').focus(); }
   }
   function paintMenuBtn() { menuBtn.textContent = menu.hidden ? T('Índice', 'Index') : T('Cerrar', 'Close'); }
   paintMenuBtn(); I18N.on(paintMenuBtn);
   menuBtn.addEventListener('click', () => toggleMenu(menu.hidden));
-  menu.addEventListener('click', e => { const a = e.target.closest('a'); if (!a) return; e.preventDefault(); toggleMenu(false); go(a.getAttribute('href').slice(1)); });
+  menu.addEventListener('click', e => { const a = e.target.closest('a'); if (!a) return; if (!a.getAttribute('href').startsWith('#')) return; e.preventDefault(); toggleMenu(false); go(a.getAttribute('href').slice(1)); });
   addEventListener('keydown', e => { if (e.key === 'Escape' && !menu.hidden) { toggleMenu(false); menuBtn.focus(); } });
 
   /* ---------- Menú del círculo que palpita ---------- */
   const orb = $('#musicBtn'), orbMenu = $('#orbMenu');
   const orbItems = [
     { label: 'Contacto', en: 'Contact', act: () => go('contacto') },
-    ...C.contact.filter(c => c.id !== 'mail').map(c => c.value ? { label: c.label, en: c.labelEn, href: link(c) } : { label: c.label, en: c.labelEn, pending: true }),
+    // Redes: Instagram · Diseño, Instagram · Fotografía y LinkedIn, juntos en un desplegable
+    { label: 'Redes', en: 'Social', group: C.contact.filter(c => c.id !== 'mail' && c.value).map(c => ({ label: c.label, en: c.labelEn, href: link(c) })) },
     { label: 'Playlist en Spotify', en: 'Spotify playlist', href: C.playlist.url },
+    { slide: true },
   ];
-  $('#orbList').innerHTML = orbItems.map((o, i) => `<li style="--i:${orbItems.length - i}">${
-    o.href ? `<a href="${esc(o.href)}" target="_blank" rel="noopener">${TX(o.label, o.en)} ↗</a>`
+  $('#orbList').innerHTML = orbItems.map((o, i) => `<li style="--i:${orbItems.length - i}"${o.slide ? ' class="orb-ecos"' : ''}>${
+    o.slide ? ECOS_SLIDE()
+    : o.group ? `<button type="button" class="orb-grp" data-g aria-expanded="false" aria-controls="orbSocial">${TX(o.label, o.en)}<i class="m-caret" aria-hidden="true"></i></button>` +
+      `<ul class="orb-sub" id="orbSocial" hidden>${o.group.map(g => `<li><a href="${esc(g.href)}" target="_blank" rel="noopener">${TX(g.label, g.en)} ↗</a></li>`).join('')}</ul>`
+    : o.href ? `<a href="${esc(o.href)}" target="_blank" rel="noopener">${TX(o.label, o.en)} ↗</a>`
     : o.pending ? `<span class="pending-item" aria-disabled="true">${TX(o.label, o.en)} <small>${TX('pendiente', 'pending')}</small></span>`
     : `<button type="button" data-i="${i}">${TX(o.label, o.en)}</button>`}</li>`).join('');
+  wireSlides(document);
+  const orbGrp = $('#orbMenu .orb-grp'), orbSub = $('#orbSocial');
+  function toggleSocial(open) { if (!orbGrp) return; orbSub.hidden = !open; orbGrp.setAttribute('aria-expanded', String(open)); orbGrp.parentNode.classList.toggle('open', open); }
   function toggleOrb(open) {
-    orbMenu.hidden = !open; orb.setAttribute('aria-expanded', String(open));
+    if (!open) toggleSocial(false);
+    orbMenu.hidden = !open; orb.setAttribute('aria-expanded', String(open)); slideHint(orbMenu, open);
     paintOrb();
     if (open) { const f = orbMenu.querySelector('a,button'); f && f.focus(); }
   }
@@ -163,6 +227,8 @@
   vol.addEventListener('input', () => MUSIC.setVolume(+vol.value));
   MUSIC.on(paintMusic); paintMusic(); I18N.on(paintMusic);
   orbMenu.addEventListener('click', e => {
+    const g = e.target.closest('button[data-g]');
+    if (g) { toggleSocial(orbSub.hidden); if (!orbSub.hidden) orbSub.querySelector('a').focus({ preventScroll: true }); return; }
     const b = e.target.closest('button[data-i]'), a = e.target.closest('a');
     if (b) { toggleOrb(false); orbItems[+b.dataset.i].act(); }
     if (a) toggleOrb(false);
