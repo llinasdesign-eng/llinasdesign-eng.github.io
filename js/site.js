@@ -119,11 +119,12 @@
      (al mismo ritmo que el blanco). Al llegar al final, Ecos sigue la canción desde ese segundo. */
   const XF = (() => {
     let el = null, ac = null, g = null, active = false;
-    const vol = () => { try { if (localStorage.getItem('llinas-mute') === '1') return 0; const v = parseFloat(localStorage.getItem('llinas-vol')); return isNaN(v) ? .8 : v; } catch (e) { return .8; } };
+    // volumen propio de Ecos (el mismo que guarda su control); no depende del silencio del portafolio
+    const vol = () => { try { const v = parseFloat(localStorage.getItem('ecos-vol')); return isNaN(v) ? .8 : Math.max(0, Math.min(1, v)); } catch (e) { return .8; } };
     function begin() {
-      active = !!(window.MUSIC && MUSIC.playing); if (!active) return;
+      active = !!(window.MUSIC && MUSIC.playing && !MUSIC.muted && MUSIC.volume > 0); if (!active) return;
       if (!el) {
-        el = new Audio('ecos/audio/ecos-de-olvido.m4a'); el.preload = 'auto';
+        el = new Audio('ecos/audio/ecos-de-olvido.m4a'); el.preload = 'auto'; el.loop = true;
         try { ac = new (window.AudioContext || window.webkitAudioContext)(); const src = ac.createMediaElementSource(el); g = ac.createGain(); g.gain.value = 0; src.connect(g); g.connect(ac.destination); } catch (e) { ac = null; }
       }
       try { el.currentTime = 0; } catch (e) {}
@@ -225,7 +226,7 @@
       });
       const up = () => {
         if (!drag) return; drag = false; bar.classList.remove('drag');
-        if (max && dx / max > .82) finish(); else { set(0); liftCancel(knob); }
+        if (max && dx / max > .72) finish(); else { set(0); liftCancel(knob); }
       };
       knob.addEventListener('pointerup', up); knob.addEventListener('pointercancel', up);
       knob.addEventListener('click', e => e.stopPropagation());
