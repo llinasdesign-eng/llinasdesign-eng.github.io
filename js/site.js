@@ -3,7 +3,7 @@
    - Scroll cinematográfico: cada foto queda fija mientras aparece y se va.
      Scroll rápido = avanza más y sin desvanecido.
    - Pelota negra: recorre en bucle bajo LLINAS y huye del cursor por todo el sitio.
-   - Círculo que palpita: menú de contacto, Instagram y playlist.
+   - Círculo que palpita: menú de contacto, redes y Sound (Spotify).
    Rutas por #id (#inicio, #f01…#f20, #sobre, #contacto).
    ===================================================================== */
 {
@@ -41,7 +41,7 @@
   const contactRows = C.contact.map(c => c.value
     ? `<li><a href="${esc(link(c))}"${link(c).startsWith('http') ? ' target="_blank" rel="noopener"' : ''}>${TX(c.label, c.labelEn)}<small>${esc(c.value)}</small></a></li>`
     : `<li><span>${TX(c.label, c.labelEn)}<small class="pending">${TX('pendiente', 'pending')}</small></span></li>`).join('')
-    + `<li><a href="${esc(C.playlist.url)}" target="_blank" rel="noopener">Playlist<small>Spotify ↗</small></a></li>`;
+    + `<li><a href="${esc(C.playlist.url)}" target="_blank" rel="noopener">Sound<small>Spotify ↗</small></a></li>`;
 
   $('#pages').innerHTML = `
     <section class="page cover" id="inicio" aria-labelledby="coverName">
@@ -115,6 +115,43 @@
   const KNOB_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6"/></svg>';
   // Velo blanco sobre toda la página y una bolita «elevada» por encima de él (siempre al 100 %)
   let veil = null, lift = null;
+  /* Música de Ecos de olvido: mientras se desliza, la del portafolio baja y la de Ecos sube
+     (al mismo ritmo que el blanco). Al llegar al final, Ecos sigue la canción desde ese segundo. */
+  const XF = (() => {
+    let el = null, ac = null, g = null, active = false;
+    const vol = () => { try { if (localStorage.getItem('llinas-mute') === '1') return 0; const v = parseFloat(localStorage.getItem('llinas-vol')); return isNaN(v) ? .8 : v; } catch (e) { return .8; } };
+    function begin() {
+      active = !!(window.MUSIC && MUSIC.playing); if (!active) return;
+      if (!el) {
+        el = new Audio('ecos/audio/ecos-de-olvido.m4a'); el.preload = 'auto';
+        try { ac = new (window.AudioContext || window.webkitAudioContext)(); const src = ac.createMediaElementSource(el); g = ac.createGain(); g.gain.value = 0; src.connect(g); g.connect(ac.destination); } catch (e) { ac = null; }
+      }
+      try { el.currentTime = 0; } catch (e) {}
+      if (ac && ac.state === 'suspended') ac.resume();
+      set(0); el.play().catch(() => {});
+    }
+    function set(k) {               // k: 0 → 1 (cuánto se ha deslizado)
+      if (!active) return;
+      MUSIC.duck(1 - k);
+      const v = vol() * Math.pow(k, 1.3) * .6;
+      if (ac) { g.gain.cancelScheduledValues(ac.currentTime); g.gain.setTargetAtTime(v, ac.currentTime, .04); } else if (el) el.volume = v;
+    }
+    function cancel() {
+      if (!active) return; MUSIC.duck(1);
+      if (ac) g.gain.setTargetAtTime(0, ac.currentTime, .12); else if (el) el.volume = 0;
+      setTimeout(() => { if (el) el.pause(); }, 500); active = false;
+    }
+    function finish(ms) {
+      if (!active) begin();
+      if (!active) return;
+      MUSIC.fadeOut(ms);
+      const top = vol() * .6;
+      if (ac) { const now = ac.currentTime; g.gain.cancelScheduledValues(now); g.gain.setValueAtTime(g.gain.value, now); g.gain.linearRampToValueAtTime(top, now + ms / 1000); } else if (el) el.volume = top;
+      // se guarda el segundo exacto y el volumen, justo antes de cambiar de página
+      setTimeout(() => { try { sessionStorage.setItem('ecos-song', JSON.stringify({ t: el.currentTime, at: Date.now(), k: .6 })); } catch (e) {} }, Math.max(0, ms - 20));
+    }
+    return { begin, set, cancel, finish };
+  })();
   function liftStart(knob) {
     if (!veil) { veil = document.createElement('div'); veil.className = 'ecos-veil'; document.body.appendChild(veil); }
     if (!lift) { lift = document.createElement('div'); lift.className = 'es-lift'; lift.innerHTML = KNOB_SVG + '<i></i>'; document.body.appendChild(lift); }
@@ -126,11 +163,13 @@
   }
   function liftMove(px, k, sq) {
     if (!lift) return;
+    XF.set(k);
     lift.style.setProperty('--x', px + 'px'); lift.style.setProperty('--k', k); lift.style.setProperty('--sq', sq);
     veil.style.opacity = Math.pow(k, 1.15).toFixed(3);
   }
   function liftCancel(knob) {
     if (!lift) return;
+    XF.cancel();
     lift.classList.add('back'); veil.classList.add('back');
     lift.style.setProperty('--x', '0px'); lift.style.setProperty('--k', 0); lift.style.setProperty('--sq', 1); veil.style.opacity = '0';
     const l = lift, v = veil; lift = null; veil = null;
@@ -141,8 +180,8 @@
     root.classList.add('to-ecos');
     try { sessionStorage.setItem('ecos-in', '1'); } catch (e) {}
     if (!lift) liftStart(knob);
-    // Si suena la música: se vuelve eco mientras todo se desvanece, y sigue en Ecos desde ese punto
-    if (window.MUSIC && MUSIC.playing) try { MUSIC.echoOut(1500); } catch (e) { try { MUSIC.toggle(); } catch (e2) {} }
+    // Música: termina el cruce (portafolio → 0, Ecos sube) y Ecos la retoma desde el mismo segundo
+    XF.finish(reduce ? 0 : 750);
     // La bolita se queda donde terminó el deslizamiento (ya sin flecha) y todo lo demás se vuelve blanco.
     // Ecos de olvido retoma la animación desde ese mismo punto y tamaño, sin saltos.
     veil.style.opacity = '1';
@@ -174,7 +213,7 @@
         if (done) return; e.preventDefault(); e.stopPropagation();
         bar.classList.remove('es-hint');
         drag = true; x0 = e.clientX; dx = 0; lastX = 0; max = span();
-        bar.classList.add('drag'); knob.setPointerCapture(e.pointerId); liftStart(knob);
+        bar.classList.add('drag'); knob.setPointerCapture(e.pointerId); liftStart(knob); XF.begin();
       });
       knob.addEventListener('pointermove', e => {
         if (!drag) return;
@@ -215,7 +254,7 @@
     { label: 'Contacto', en: 'Contact', act: () => go('contacto') },
     // Redes: Instagram · Diseño, Instagram · Fotografía y LinkedIn, juntos en un desplegable
     { label: 'Redes', en: 'Social', group: C.contact.filter(c => c.id !== 'mail' && c.value).map(c => ({ label: c.label, en: c.labelEn, href: link(c) })) },
-    { label: 'Playlist en Spotify', en: 'Spotify playlist', href: C.playlist.url },
+    { label: 'Sound', en: 'Sound', href: C.playlist.url },
     { slide: true },
   ];
   $('#orbList').innerHTML = orbItems.map((o, i) => `<li style="--i:${orbItems.length - i}"${o.slide ? ' class="orb-ecos"' : ''}>${

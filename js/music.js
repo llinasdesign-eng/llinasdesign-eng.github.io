@@ -116,17 +116,16 @@ window.MUSIC = (() => {
     toggle() { (state === 'playing' ? pause : play)(); },
     // Vuelve al principio del tema (el logo LLINAS reinicia toda la experiencia)
     restart() { const was = state === 'playing'; try { audio.currentTime = 0; } catch (e) {} loops = 0; lastCT = 0; anchorT = 0; anchorPerf = performance.now(); if (was) play(); },
-    // Paso a Ecos de olvido: la canción se va en eco (repeticiones que se apagan) y se guarda
-    // el punto de la canción para que Ecos la retome desde ahí.
-    echoOut(ms = 1500) {
-      try { sessionStorage.setItem('ecos-music', JSON.stringify({ t: audio.currentTime, vol: muted ? 0 : volume, at: Date.now() })); } catch (e) {}
-      if (!ctx || !gain) { pause(); return; }
-      const now = ctx.currentTime, d = ctx.createDelay(2), fb = ctx.createGain(), lp = ctx.createBiquadFilter(), wet = ctx.createGain();
-      d.delayTime.value = 0.36; fb.gain.value = 0.62; lp.type = 'lowpass'; lp.frequency.value = 1600; wet.gain.value = 0.9;
-      gain.connect(d); d.connect(lp); lp.connect(fb); fb.connect(d); lp.connect(wet); wet.connect(ctx.destination);
-      gain.gain.cancelScheduledValues(now); gain.gain.setValueAtTime(gain.gain.value, now);
-      gain.gain.linearRampToValueAtTime(0, now + ms / 1000 * .7);
-      wet.gain.setTargetAtTime(0, now + ms / 1000 * .6, ms / 3000);
+    // Paso a Ecos de olvido: la música del portafolio baja según se desliza la bolita (f = 1 → 0)
+    // y luego se apaga del todo. Sin filtros ni efectos.
+    duck(f) {
+      const v = (muted ? 0 : volume) * Math.max(0, Math.min(1, f));
+      if (gain) { gain.gain.cancelScheduledValues(ctx.currentTime); gain.gain.setTargetAtTime(v, ctx.currentTime, 0.04); } else audio.volume = v;
+    },
+    fadeOut(ms = 800) {
+      if (gain) { const now = ctx.currentTime; gain.gain.cancelScheduledValues(now); gain.gain.setValueAtTime(gain.gain.value, now); gain.gain.linearRampToValueAtTime(0, now + ms / 1000); }
+      else audio.volume = 0;
+      setTimeout(() => { if (state === 'playing') pause(); }, ms + 60);
     },
     get playing() { return state === 'playing'; },
     get state() { return state; },
