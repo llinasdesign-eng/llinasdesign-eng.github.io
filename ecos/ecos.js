@@ -269,10 +269,15 @@
   /* ---------- Música de Ecos de olvido ----------
      La canción tal cual, sin filtros. Si se llegó deslizando con música, sigue desde el segundo
      exacto en que iba durante el cruce y sigue subiendo hasta el volumen elegido. */
+  /* Música de Ecos: el botón reproduce o pausa; el volumen se ajusta en la cápsula que aparece
+     al pasar el cursor (o al tocar el botón en pantallas táctiles). El volumen de Ecos es propio
+     ('ecos-vol'): no depende de si la música del portafolio quedó silenciada. */
   const SND = (() => {
-    const btn = $('#snd');
-    let audio = null, ac = null, g = null, on = false;
-    const vol = () => { try { if (localStorage.getItem('llinas-mute') === '1') return 0; const v = parseFloat(localStorage.getItem('llinas-vol')); return isNaN(v) ? .8 : v; } catch (e) { return .8; } };
+    const btn = $('#snd'), box = $('#sndBox'), slider = $('#sndVol');
+    let audio = null, ac = null, g = null, on = false, armed = null, closeT = 0;
+    const clamp = v => Math.max(0, Math.min(1, v));
+    let v = (() => { try { const x = parseFloat(localStorage.getItem('ecos-vol')); return isNaN(x) ? .8 : clamp(x); } catch (e) { return .8; } })();
+    function paintVol() { slider.value = v; slider.style.setProperty('--v', v * 100 + '%'); }
     function build() {
       if (audio) return;
       audio = new Audio('audio/ecos-de-olvido.m4a'); audio.loop = true; audio.preload = 'auto';
@@ -281,32 +286,57 @@
     }
     function ramp(to, sec, from) {
       if (ac) { const now = ac.currentTime; g.gain.cancelScheduledValues(now); g.gain.setValueAtTime(from != null ? from : g.gain.value, now); g.gain.linearRampToValueAtTime(to, now + sec); }
-      else audio.volume = to;
+      else if (audio) audio.volume = clamp(to);
     }
     function paint() { btn.setAttribute('aria-pressed', String(on)); btn.classList.toggle('on', on); }
-    async function play(fromT, fromK) {
-      build();
-      if (fromT != null) try { audio.currentTime = fromT; } catch (e) {}
-      try {
-        if (ac && ac.state === 'suspended') await ac.resume();
-        await audio.play(); on = true; btn.classList.remove('ask');
-        const v = vol();
+    // Si el navegador no deja sonar sin un toque, la música arranca con el primer toque o tecla en Ecos.
+    function arm(fn) {
+      disarm(); armed = () => { disarm(); fn(); };
+      ['pointerdown', 'keydown', 'touchend'].forEach(t => addEventListener(t, armed, { capture: true, passive: true }));
+    }
+    function disarm() { if (!armed) return; ['pointerdown', 'keydown', 'touchend'].forEach(t => removeEventListener(t, armed, { capture: true })); armed = null; }
+    function play(fromT, fromK, fromAt) {
+      build(); disarm();
+      if (fromT != null) try { const d = audio.duration || 199.45; audio.currentTime = (fromT + (fromAt ? (Date.now() - fromAt) / 1000 : 0)) % d; } catch (e) {}   // en bucle: si pasa del final, sigue desde el inicio
+      if (ac && ac.state !== 'running') ac.resume().catch(() => {});
+      const p = audio.play();
+      const ok = () => {
+        if (ac && ac.state !== 'running') {        // el audio corre pero el navegador aún no deja sonar: espera un toque
+          btn.classList.add('ask'); on = true; paint();
+          arm(() => { ac.resume().then(() => { btn.classList.remove('ask'); ramp(v, 1.6, 0); }).catch(() => {}); });
+          return;
+        }
+        on = true; btn.classList.remove('ask'); paint();
         if (fromK != null) { ramp(v * fromK, .25, 0); setTimeout(() => on && ramp(v, 3.5), 260); }   // retoma el nivel del cruce y sigue subiendo
         else ramp(v, 1.6, 0);
-      } catch (e) { on = false; btn.classList.add('ask'); }
-      paint();
+      };
+      const fail = () => {
+        on = false; btn.classList.add('ask'); paint();
+        if (fromT != null) { const t0 = Date.now(), base = audio.currentTime; arm(() => play(base, fromK, t0)); }
+      };
+      if (p && p.then) p.then(() => setTimeout(ok, ac && ac.state !== 'running' ? 120 : 0), fail); else ok();
     }
     function stop() {
+      disarm(); btn.classList.remove('ask');
       if (!audio) return; on = false; paint(); ramp(0, .6);
       setTimeout(() => { if (!on) audio.pause(); }, 650);
     }
-    btn.addEventListener('click', () => { on ? stop() : play(); });
-    paint();
+    const touch = matchMedia('(hover:none)').matches;
+    function openPop() { if (!touch) return; box.classList.add('open'); clearTimeout(closeT); closeT = setTimeout(() => box.classList.remove('open'), 3500); }
+    btn.addEventListener('click', e => { e.stopPropagation(); on ? stop() : play(); openPop(); });
+    slider.addEventListener('input', () => {
+      v = clamp(+slider.value); paintVol(); try { localStorage.setItem('ecos-vol', v); } catch (e) {}
+      if (on && !btn.classList.contains('ask') && ac) { g.gain.cancelScheduledValues(ac.currentTime); g.gain.setTargetAtTime(v, ac.currentTime, .03); }
+      else if (on && audio && !ac) audio.volume = v;
+      openPop();
+    });
+    document.addEventListener('pointerdown', e => { if (touch && !box.contains(e.target)) box.classList.remove('open'); });
+    paintVol(); paint();
     return { play };
   })();
   try {
     const m = JSON.parse(sessionStorage.getItem('ecos-song') || 'null'); sessionStorage.removeItem('ecos-song'); sessionStorage.removeItem('ecos-music');
-    if (m && Date.now() - m.at < 15000) SND.play(m.t + (Date.now() - m.at) / 1000, m.k);
+    if (m && Date.now() - m.at < 15000) SND.play(m.t, m.k, m.at);
   } catch (e) {}
 
   try { sessionStorage.removeItem('ecos-in'); } catch (e) {}
