@@ -105,29 +105,60 @@
   projToggle.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && projList.hidden) { e.preventDefault(); toggleProj(true); const f = projList.querySelector('a'); f && f.focus({ preventScroll: true }); } });
 
   /* ---------- Ecos de olvido: deslizar para entrar ----------
-     Una barra con la bolita naranja. Al llevarla al final, todo se desvanece
-     a blanco y se abre la entrada de Ecos (ecos/). Teclado: → o Enter. */
+     Una barra fina con la bolita naranja. Mientras se arrastra, toda la página se va
+     desvaneciendo a blanco y solo la bolita queda entera; al llegar al final, la bolita
+     sube al centro y se vuelve el círculo de Ecos (ecos/). Teclado: → o Enter. */
   function ECOS_SLIDE() {
-    return `<div class="eslide" data-eslide><span class="es-rail" aria-hidden="true"></span><span class="es-fill" aria-hidden="true"></span><span class="es-label" aria-hidden="true">${TX('Ecos de olvido', 'Echoes of Oblivion')}</span>` +
-      `<span class="es-knob" role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="${esc(T('Desliza para entrar a Ecos de olvido', 'Slide to enter Echoes of Oblivion'))}" data-en-label="Slide to enter Echoes of Oblivion" data-es-label="${esc('Desliza para entrar a Ecos de olvido')}"><i aria-hidden="true">→</i></span></div>`;
+    return `<div class="eslide" data-eslide><span class="es-fill" aria-hidden="true"></span><span class="es-label" aria-hidden="true">${TX('Ecos de olvido', 'Echoes of Oblivion')}</span>` +
+      `<span class="es-knob" role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="${esc(T('Desliza para entrar a Ecos de olvido', 'Slide to enter Echoes of Oblivion'))}" data-en-label="Slide to enter Echoes of Oblivion" data-es-label="${esc('Desliza para entrar a Ecos de olvido')}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6"/></svg></span></div>`;
   }
-  function toEcos() {
-    if (document.querySelector('.ecos-veil')) return;
-    try { sessionStorage.setItem('ecos-in', '1'); } catch (e) {}
-    const v = document.createElement('div'); v.className = 'ecos-veil'; document.body.appendChild(v);
+  const KNOB_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6"/></svg>';
+  // Velo blanco sobre toda la página y una bolita «elevada» por encima de él (siempre al 100 %)
+  let veil = null, lift = null;
+  function liftStart(knob) {
+    if (!veil) { veil = document.createElement('div'); veil.className = 'ecos-veil'; document.body.appendChild(veil); }
+    if (!lift) { lift = document.createElement('div'); lift.className = 'es-lift'; lift.innerHTML = KNOB_SVG + '<i></i>'; document.body.appendChild(lift); }
+    const r = knob.getBoundingClientRect();
+    Object.assign(lift.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
+    lift.classList.remove('back'); veil.classList.remove('back');
+    lift.style.setProperty('--x', '0px'); lift.style.setProperty('--k', 0); lift.style.setProperty('--sq', 1);
+    knob.style.opacity = '0';
+  }
+  function liftMove(px, k, sq) {
+    if (!lift) return;
+    lift.style.setProperty('--x', px + 'px'); lift.style.setProperty('--k', k); lift.style.setProperty('--sq', sq);
+    veil.style.opacity = Math.pow(k, 1.15).toFixed(3);
+  }
+  function liftCancel(knob) {
+    if (!lift) return;
+    lift.classList.add('back'); veil.classList.add('back');
+    lift.style.setProperty('--x', '0px'); lift.style.setProperty('--k', 0); lift.style.setProperty('--sq', 1); veil.style.opacity = '0';
+    const l = lift, v = veil; lift = null; veil = null;
+    setTimeout(() => { l.remove(); v.remove(); knob.style.opacity = ''; }, 520);
+  }
+  function toEcos(knob) {
+    if (root.classList.contains('to-ecos')) return;
     root.classList.add('to-ecos');
+    try { sessionStorage.setItem('ecos-in', '1'); } catch (e) {}
+    if (!lift) liftStart(knob);
     // Si suena la música: se vuelve eco mientras todo se desvanece, y sigue en Ecos desde ese punto
     if (window.MUSIC && MUSIC.playing) try { MUSIC.echoOut(1500); } catch (e) { try { MUSIC.toggle(); } catch (e2) {} }
-    const rm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    requestAnimationFrame(() => v.classList.add('on'));
-    setTimeout(() => { location.href = 'ecos/'; }, rm ? 0 : 1500);
+    // La bolita se queda donde terminó el deslizamiento (ya sin flecha) y todo lo demás se vuelve blanco.
+    // Ecos de olvido retoma la animación desde ese mismo punto y tamaño, sin saltos.
+    veil.style.opacity = '1';
+    liftMove(parseFloat(lift.style.getPropertyValue('--x')) || 0, 1, 1);
+    setTimeout(() => {
+      const r = lift.getBoundingClientRect();
+      try { sessionStorage.setItem('ecos-handoff', JSON.stringify({ x: r.left, y: r.top, s: r.width, w: innerWidth, h: innerHeight, at: Date.now() })); } catch (e) {}
+      location.href = 'ecos/index.html';
+    }, reduce ? 0 : 750);
   }
   const hintTimers = new Map();
   function slideHint(scope, open) {
     clearTimeout(hintTimers.get(scope)); clearInterval(hintTimers.get(scope + 'i'));
     const bar = scope.querySelector('[data-eslide]');
     if (!bar || !open || reduce) { bar && bar.classList.remove('es-hint'); return; }
-    const run = () => { if (bar.classList.contains('drag') || bar.classList.contains('done')) return; const kn = bar.querySelector('.es-knob'); bar.style.setProperty('--hx', Math.round((bar.clientWidth - kn.offsetWidth - 8) * .42) + 'px'); bar.classList.remove('es-hint'); void bar.offsetWidth; bar.classList.add('es-hint'); };
+    const run = () => { if (bar.classList.contains('drag') || bar.classList.contains('done')) return; const kn = bar.querySelector('.es-knob'); bar.style.setProperty('--hx', Math.round((bar.clientWidth - kn.offsetWidth - 8) * .38) + 'px'); bar.classList.remove('es-hint'); void bar.offsetWidth; bar.classList.add('es-hint'); };
     hintTimers.set(scope, setTimeout(run, 650));
     hintTimers.set(scope + 'i', setInterval(run, 6000));
   }
@@ -135,20 +166,27 @@
     scope.querySelectorAll('[data-eslide]').forEach(bar => {
       if (bar.dataset.wired) return; bar.dataset.wired = '1';
       const knob = bar.querySelector('.es-knob');
-      let x0 = 0, dx = 0, max = 0, drag = false, done = false;
-      const set = k => { bar.style.setProperty('--kx', k * (bar.clientWidth - knob.offsetWidth - 8) + 'px'); bar.style.setProperty('--k', k); knob.setAttribute('aria-valuenow', String(Math.round(k * 100))); };
-      const finish = () => { if (done) return; done = true; bar.classList.add('done'); set(1); setTimeout(toEcos, 180); };
+      let x0 = 0, dx = 0, max = 0, drag = false, done = false, lastX = 0, sq = 1, raf = 0;
+      const span = () => bar.clientWidth - knob.offsetWidth - 8;
+      const set = k => { bar.style.setProperty('--kx', k * span() + 'px'); bar.style.setProperty('--k', k); knob.setAttribute('aria-valuenow', String(Math.round(k * 100))); };
+      const finish = () => { if (done) return; done = true; bar.classList.add('done'); set(1); toEcos(knob); };
       knob.addEventListener('pointerdown', e => {
         if (done) return; e.preventDefault(); e.stopPropagation();
-        drag = true; x0 = e.clientX; dx = 0; max = bar.clientWidth - knob.offsetWidth - 8;
-        bar.classList.add('drag'); knob.setPointerCapture(e.pointerId);
+        bar.classList.remove('es-hint');
+        drag = true; x0 = e.clientX; dx = 0; lastX = 0; max = span();
+        bar.classList.add('drag'); knob.setPointerCapture(e.pointerId); liftStart(knob);
       });
       knob.addEventListener('pointermove', e => {
-        if (!drag) return; dx = Math.max(0, Math.min(max, e.clientX - x0)); set(max ? dx / max : 0);
+        if (!drag) return;
+        dx = Math.max(0, Math.min(max, e.clientX - x0)); const k = max ? dx / max : 0;
+        // la bolita se estira un poco con la velocidad y vuelve a su forma al frenar
+        const v = Math.abs(dx - lastX); lastX = dx; sq = Math.min(1.22, 1 + v * .012);
+        set(k); liftMove(dx, k, sq);
+        cancelAnimationFrame(raf); raf = requestAnimationFrame(() => setTimeout(() => drag && liftMove(dx, k, 1), 90));
       });
       const up = () => {
         if (!drag) return; drag = false; bar.classList.remove('drag');
-        if (max && dx / max > .82) finish(); else set(0);
+        if (max && dx / max > .82) finish(); else { set(0); liftCancel(knob); }
       };
       knob.addEventListener('pointerup', up); knob.addEventListener('pointercancel', up);
       knob.addEventListener('click', e => e.stopPropagation());
