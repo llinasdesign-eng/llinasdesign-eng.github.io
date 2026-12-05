@@ -125,7 +125,10 @@
       active = !!(window.MUSIC && MUSIC.playing && !MUSIC.muted && MUSIC.volume > 0); if (!active) return;
       if (!el) {
         el = new Audio('ecos/audio/ecos-de-olvido.m4a'); el.preload = 'auto'; el.loop = true;
-        try { ac = new (window.AudioContext || window.webkitAudioContext)(); const src = ac.createMediaElementSource(el); g = ac.createGain(); g.gain.value = 0; src.connect(g); g.connect(ac.destination); } catch (e) { ac = null; }
+        // Web Audio solo en iPhone/iPad (allí el audio no deja cambiar su volumen); en lo demás, el volumen del propio audio
+        if (/iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1))
+          try { ac = new (window.AudioContext || window.webkitAudioContext)(); const src = ac.createMediaElementSource(el); g = ac.createGain(); g.gain.value = 0; src.connect(g); g.connect(ac.destination); } catch (e) { ac = null; }
+        if (!ac) el.volume = 0;
       }
       try { el.currentTime = 0; } catch (e) {}
       if (ac && ac.state === 'suspended') ac.resume();
@@ -147,7 +150,8 @@
       if (!active) return;
       MUSIC.fadeOut(ms);
       const top = vol() * .6;
-      if (ac) { const now = ac.currentTime; g.gain.cancelScheduledValues(now); g.gain.setValueAtTime(g.gain.value, now); g.gain.linearRampToValueAtTime(top, now + ms / 1000); } else if (el) el.volume = top;
+      if (ac) { const now = ac.currentTime; g.gain.cancelScheduledValues(now); g.gain.setValueAtTime(g.gain.value, now); g.gain.linearRampToValueAtTime(top, now + ms / 1000); }
+      else if (el) { const a = el.volume, t0 = performance.now(); const st = () => { const k = Math.min(1, (performance.now() - t0) / ms); el.volume = Math.max(0, Math.min(1, a + (top - a) * k)); if (k < 1) setTimeout(st, 30); }; st(); }
       // se guarda el segundo exacto y el volumen, justo antes de cambiar de página
       setTimeout(() => { try { sessionStorage.setItem('ecos-song', JSON.stringify({ t: el.currentTime, at: Date.now(), k: .6 })); } catch (e) {} }, Math.max(0, ms - 20));
     }
