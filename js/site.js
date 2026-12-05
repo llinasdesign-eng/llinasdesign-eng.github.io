@@ -118,11 +118,12 @@
   /* Música de Ecos de olvido: mientras se desliza, la del portafolio baja y la de Ecos sube
      (al mismo ritmo que el blanco). Al llegar al final, Ecos sigue la canción desde ese segundo. */
   const XF = (() => {
-    let el = null, ac = null, g = null, active = false;
+    let el = null, ac = null, g = null, active = false, duckIt = false;
     // volumen propio de Ecos (el mismo que guarda su control); no depende del silencio del portafolio
     const vol = () => { try { const v = parseFloat(localStorage.getItem('ecos-vol')); return isNaN(v) ? .8 : Math.max(0, Math.min(1, v)); } catch (e) { return .8; } };
     function begin() {
-      active = !!(window.MUSIC && MUSIC.playing && !MUSIC.muted && MUSIC.volume > 0); if (!active) return;
+      // la canción de Ecos empieza en cuanto se toca la bolita, haya o no música del portafolio sonando
+      active = true; duckIt = !!(window.MUSIC && MUSIC.playing);
       if (!el) {
         el = new Audio('ecos/audio/ecos-de-olvido.m4a'); el.preload = 'auto'; el.loop = true;
         // Web Audio solo en iPhone/iPad (allí el audio no deja cambiar su volumen); en lo demás, el volumen del propio audio
@@ -136,25 +137,27 @@
     }
     function set(k) {               // k: 0 → 1 (cuánto se ha deslizado)
       if (!active) return;
-      MUSIC.duck(1 - k);
-      const v = vol() * Math.pow(k, 1.3) * .6;
+      if (duckIt) MUSIC.duck(1 - k);
+      const v = vol() * (.2 + .4 * Math.pow(k, 1.2));   // se oye desde el primer toque y sube al deslizar
       if (ac) { g.gain.cancelScheduledValues(ac.currentTime); g.gain.setTargetAtTime(v, ac.currentTime, .04); } else if (el) el.volume = v;
     }
     function cancel() {
-      if (!active) return; MUSIC.duck(1);
+      if (!active) return; if (duckIt) MUSIC.duck(1);
       if (ac) g.gain.setTargetAtTime(0, ac.currentTime, .12); else if (el) el.volume = 0;
       setTimeout(() => { if (el) el.pause(); }, 500); active = false;
     }
     function finish(ms) {
       if (!active) begin();
       if (!active) return;
-      MUSIC.fadeOut(ms);
+      if (duckIt) MUSIC.fadeOut(ms);
       const top = vol() * .6;
       if (ac) { const now = ac.currentTime; g.gain.cancelScheduledValues(now); g.gain.setValueAtTime(g.gain.value, now); g.gain.linearRampToValueAtTime(top, now + ms / 1000); }
       else if (el) { const a = el.volume, t0 = performance.now(); const st = () => { const k = Math.min(1, (performance.now() - t0) / ms); el.volume = Math.max(0, Math.min(1, a + (top - a) * k)); if (k < 1) setTimeout(st, 30); }; st(); }
       // se guarda el segundo exacto y el volumen, justo antes de cambiar de página
       setTimeout(() => { try { sessionStorage.setItem('ecos-song', JSON.stringify({ t: el.currentTime, at: Date.now(), k: .6 })); } catch (e) {} }, Math.max(0, ms - 20));
     }
+    // al volver con «atrás» desde Ecos, la canción de Ecos no debe seguir sonando en el portafolio
+    addEventListener('pageshow', e => { if (e.persisted && el) { el.pause(); if (ac) g.gain.value = 0; else el.volume = 0; active = false; } });
     return { begin, set, cancel, finish };
   })();
   function liftStart(knob) {

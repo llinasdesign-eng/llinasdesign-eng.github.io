@@ -55,7 +55,7 @@ window.MUSIC = (() => {
   let want = false;
   async function play() {
     want = true;
-    graph();
+    graph(); applyGain();   // vuelve al volumen guardado (por si el paso a Ecos lo dejó en 0)
     if (ctx && ctx.state === 'suspended') { try { await ctx.resume(); } catch (e) {} }
     if (audio.preload === 'none') audio.preload = 'auto';
     state = state === 'playing' ? 'playing' : 'loading'; emit();
@@ -109,6 +109,8 @@ window.MUSIC = (() => {
       const s = ctx.createBufferSource(); s.buffer = sfxBuf[name]; s.connect(sfxGain); s.start();
     } else if (sfxEl[name]) { try { const a = sfxEl[name].cloneNode(); a.volume = v; a.play().catch(() => {}); } catch (e) {} }
   }
+  // Al volver con «atrás» desde Ecos la página se restaura tal como quedó (música apagada): se recupera el volumen.
+  addEventListener('pageshow', e => { if (e.persisted && gain) applyGain(); });
   const api = {
     bpm: C.bpm,
     sfxInit, sfx,
