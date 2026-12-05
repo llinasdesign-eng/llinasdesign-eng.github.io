@@ -1,6 +1,8 @@
 /* =====================================================================
    ECOS DE OLVIDO — sección de la saga. El contenido está en ecos-config.js.
-   Idioma: el mismo interruptor del portafolio (claro = español, oscuro = inglés).
+   Mismo sistema visual del portafolio (Anton · Poppins · Instrument Serif,
+   palabras en las esquinas, botones «pill»). Idioma: el mismo interruptor
+   del portafolio (claro = español, oscuro = inglés).
    ===================================================================== */
 (() => {
   const E = window.ECOS, $ = s => document.querySelector(s), html = document.documentElement;
@@ -9,83 +11,87 @@
   const L = o => (typeof o === 'string' ? { es: o, en: o } : o);
   // Texto en los dos idiomas: CSS muestra solo el del idioma activo
   const B = o => { o = L(o); return `<span class="es">${esc(o.es)}</span><span class="en" lang="en">${esc(o.en)}</span>`; };
+  // Prosa: párrafos que aparecen al hacer scroll; ⁂ (cambio de escena) = un silencio, sin signo
   const prose = t => t.trim().split(/\n\s*\n/).map(p => p.trim() === '⁂'
-    ? '<p class="orn" aria-hidden="true">⁂</p>'
-    : `<p class="echo-in">${esc(p).replace(/\*([^*]+)\*/g, '<em>$1</em>')}</p>`).join('');
+    ? '<p class="gap" aria-hidden="true"></p>'
+    : `<p class="rv">${esc(p).replace(/\*([^*]+)\*/g, '<em>$1</em>')}</p>`).join('');
   const both = (o, cls = '') => `<div class="es ${cls}">${o.es}</div><div class="en ${cls}" lang="en">${o.en}</div>`;
   const hot = E.stores.find(s => s.url);
-  const buy = cls => hot ? `<a class="epill ${cls}" href="${esc(hot.url)}" target="_blank" rel="noopener">${B({ es: 'Comprar en ' + L(hot.name).es, en: 'Buy on ' + L(hot.name).en })} <span aria-hidden="true">↗</span></a>` : '';
+  const buy = cls => hot ? `<a class="pill solid ${cls}" href="${esc(hot.url)}" target="_blank" rel="noopener">${B({ es: 'Comprar en ' + L(hot.name).es, en: 'Buy on ' + L(hot.name).en })}&nbsp;↗</a>` : '';
   const book = E.books[0];
-
-  // Reloj pequeño, quieto en las 4:17
-  const clock = `<svg class="clock" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18"/>${[...Array(12)].map((_, i) => `<line x1="20" y1="3.5" x2="20" y2="6" transform="rotate(${i * 30} 20 20)"/>`).join('')}<line class="h" x1="20" y1="20" x2="20" y2="10.5" transform="rotate(${4 * 30 + 17 * .5} 20 20)"/><line class="m" x1="20" y1="20" x2="20" y2="6.5" transform="rotate(${17 * 6} 20 20)"/></svg>`;
+  const synP = i => both({ es: `<p class="rv">${esc(E.synopsis.es[i])}</p>`, en: `<p class="rv">${esc(E.synopsis.en[i])}</p>` }, i ? 'ref-col' : 'ref-lead');
 
   $('#ecos').innerHTML = `
-  <section class="es-page entry" id="entrada" aria-labelledby="eTitle">
-    <p class="kicker">${B({ es: 'Saga literaria · ' + E.author, en: 'A literary saga · ' + E.author })}</p>
-    <h1 class="entry-title" id="eTitle">${B(E.saga)}</h1>
+  <section class="page entry" id="entrada" aria-labelledby="eTitle">
+    <span class="w tl">${B({ es: 'Saga literaria', en: 'A literary saga' })}</span>
+    <h1 class="sr-only" id="eTitle">${B(E.saga)}</h1>
     <div class="orbit">
-      <button class="sun" id="sun" type="button" aria-describedby="echo" aria-label="Toca el círculo para escuchar un eco" data-en-label="Tap the circle to hear an echo"><span class="sun-core"></span></button>
-      <span class="tap" aria-hidden="true"><i></i><i></i></span>
+      <button class="sun" id="sun" type="button" aria-describedby="echo" aria-label="Toca el círculo" data-en-label="Tap the circle"></button>
+      <span class="pulse" aria-hidden="true"><i></i><i></i></span>
     </div>
     <p class="echo" id="echo" aria-live="polite"></p>
-    <p class="entry-hint" id="hint">${B({ es: 'Toca el círculo', en: 'Tap the circle' })}</p>
+    <p class="w bl hint" id="hint">${B({ es: 'Toca el círculo', en: 'Tap the circle' })}</p>
     <a class="down" href="#saga" aria-label="Bajar a la saga" data-en-label="Scroll down to the saga">↓</a>
   </section>
 
-  <section class="es-page saga" id="saga" aria-labelledby="sagaT">
-    <h2 class="label" id="sagaT">${B({ es: 'La saga', en: 'The saga' })}</h2>
-    <div class="books" role="tablist" aria-label="Libros de la saga" data-en-label="Books of the saga">
-      ${E.books.map((b, i) => `<button class="bk${b.available ? ' on' : ''}" type="button" role="tab" id="bk${i}" aria-selected="${i === 0}" aria-controls="bkInfo" style="--c:${b.color || 'transparent'}"><span class="bk-n">${b.n}</span></button>`).join('')}
-    </div>
-    <div class="bk-info" id="bkInfo" role="tabpanel" aria-live="polite"></div>
-  </section>
-
-  <section class="es-page reflejo" id="reflejo" aria-labelledby="refT">
-    <div class="ref-grid">
-      <figure class="ref-cover"><img src="img/ecos1-1000.webp" srcset="img/ecos1-600.webp 600w, img/ecos1-1000.webp 1000w" sizes="(max-width:800px) 60vw, 30vw" width="1000" height="1600" alt="Portada de ECOS I · Reflejo" data-alt-en="Cover of ECHOES I · Reflection" loading="lazy" decoding="async"></figure>
-      <div class="ref-text">
-        <p class="label">ECOS I</p>
-        <h2 class="ref-title" id="refT">${B(book.title)}</h2>
-        <div class="mirror-wrap">${both({ es: E.synopsis.es.map(p => `<p class="mirror">${esc(p)}</p>`).join(''), en: E.synopsis.en.map(p => `<p class="mirror">${esc(p)}</p>`).join('') })}</div>
-        <p class="facts">${B(E.facts)}</p>
-        <p class="en-note en" lang="en">${esc(E.englishNote)}</p>
-        <div class="ref-actions">${buy('solid')}<a class="epill" href="#anticipo">${B({ es: 'Leer el anticipo', en: 'Read the preview' })} <span aria-hidden="true">↓</span></a></div>
+  <section class="page saga" id="saga" aria-labelledby="sagaT">
+    <h2 class="w tl rv" id="sagaT">${B({ es: 'La saga', en: 'The saga' })}</h2>
+    <div class="saga-in">
+      <div class="books rv" role="tablist" aria-label="Libros de la saga" data-en-label="Books of the saga">
+        ${E.books.map((b, i) => `<button class="bk${b.available ? ' on' : ''}" type="button" role="tab" id="bk${i}" aria-selected="${i === 0}" aria-controls="bkInfo"><span class="bk-n">${b.n}</span></button>`).join('')}
       </div>
+      <div class="bk-info" id="bkInfo" role="tabpanel" aria-live="polite"></div>
     </div>
   </section>
 
-  <section class="es-page anticipo" id="anticipo" aria-labelledby="antT">
-    ${clock}
-    <div class="read">
-      <p class="label">${B({ es: 'Anticipo', en: 'Preview' })}</p>
-      <h2 class="read-title" id="antT">${B(E.prologue.title)}</h2>
-      <p class="en-note en" lang="en">${esc('Preview translated from the Spanish original.')}</p>
-      ${both({ es: prose(E.prologue.es), en: prose(E.prologue.en) }, 'prose')}
-      <p class="orn" aria-hidden="true">⁂</p>
-      <button class="more" id="more" type="button" aria-expanded="false" aria-controls="cap1">${B({ es: 'Seguir leyendo', en: 'Keep reading' })}<small>${B(E.chapter.label)} · ${B(E.chapter.title)}</small><span class="plus" aria-hidden="true"></span></button>
-      <div class="cap" id="cap1" hidden>
-        <p class="label">${B(E.chapter.label)}</p>
-        <h3 class="read-title">${B(E.chapter.title)}</h3>
-        ${both({ es: prose(E.chapter.es), en: prose(E.chapter.en) }, 'prose')}
-        <div class="cap-end">
-          <p class="cont">${B({ es: 'Continúa en el libro.', en: 'Continues in the book.' })}</p>
-          ${buy('solid')}
+  <section class="page reflejo" id="reflejo" aria-labelledby="refT">
+    <span class="w tl rv">ECOS I</span>
+    <div class="ref-in">
+      <h2 class="mega rv" id="refT">${B(book.title)}</h2>
+      ${synP(0)}
+      <div class="ref-row">
+        ${E.synopsis.es.slice(1).map((_, i) => synP(i + 1)).join('')}
+        <div class="ref-side">
+          <p class="facts rv">${B(E.facts)}</p>
+          <p class="en-note en rv" lang="en">${esc(E.englishNote)}</p>
+          <div class="actions rv">${buy('')}<a class="pill" href="#anticipo">${B({ es: 'Leer el anticipo', en: 'Read the preview' })}&nbsp;↓</a></div>
         </div>
       </div>
     </div>
   </section>
 
-  <section class="es-page leer" id="leer" aria-labelledby="leerT">
-    <h2 class="mega" id="leerT">${B({ es: 'Léelo', en: 'Read it' })}</h2>
-    <p class="en-note en" lang="en">${esc(E.englishNote)}</p>
-    <ul class="stores">
-      ${E.stores.map(s => s.url
-        ? `<li><a href="${esc(s.url)}" target="_blank" rel="noopener">${B(s.name)} <small>${B({ es: 'Comprar', en: 'Buy' })} ↗</small></a></li>`
-        : `<li><span aria-disabled="true">${B(s.name)} <small>${B({ es: 'Próximamente', en: 'Coming soon' })}</small></span></li>`).join('')}
-      <li class="pl"><a href="${esc(E.playlist)}" target="_blank" rel="noopener">${B({ es: 'Playlist · Ecos de olvido', en: 'Playlist · Echoes of Oblivion' })} <small>Spotify ↗</small></a></li>
-    </ul>
-    <a class="back" href="../#inicio">← ${B({ es: 'Volver al portafolio', en: 'Back to the portfolio' })}</a>
+  <section class="page anticipo" id="anticipo" aria-labelledby="antT">
+    <span class="w tl rv">${B({ es: 'Anticipo', en: 'Preview' })}</span>
+    <div class="read">
+      <h2 class="read-title rv" id="antT">${B(E.prologue.title)}</h2>
+      <p class="en-note en rv" lang="en">${esc('Preview translated from the Spanish original.')}</p>
+      ${both({ es: prose(E.prologue.es), en: prose(E.prologue.en) }, 'prose')}
+      <button class="more rv" id="more" type="button" aria-expanded="false" aria-controls="cap1"><span class="more-t">${B({ es: 'Seguir leyendo', en: 'Keep reading' })}</span><small>${B(E.chapter.label)} · ${B(E.chapter.title)}</small><span class="plus" aria-hidden="true"></span></button>
+      <div class="cap" id="cap1" hidden>
+        <p class="cap-label rv">${B(E.chapter.label)}</p>
+        <h3 class="read-title rv">${B(E.chapter.title)}</h3>
+        ${both({ es: prose(E.chapter.es), en: prose(E.chapter.en) }, 'prose')}
+        <div class="cap-end">
+          <p class="cont rv">${B({ es: 'Continúa en el libro.', en: 'Continues in the book.' })}</p>
+          <div class="rv">${buy('')}</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="page leer" id="leer" aria-labelledby="leerT">
+    <span class="w tl rv">${B({ es: 'Dónde leerlo', en: 'Where to read it' })}</span>
+    <div class="leer-in">
+      <h2 class="mega rv" id="leerT">${B({ es: 'Léelo', en: 'Read it' })}</h2>
+      <p class="en-note en rv" lang="en">${esc(E.englishNote)}</p>
+      <ul class="clist">
+        ${E.stores.map(s => s.url
+          ? `<li class="rv"><a href="${esc(s.url)}" target="_blank" rel="noopener">${B(s.name)} <small>${B({ es: 'Comprar', en: 'Buy' })} ↗</small></a></li>`
+          : `<li class="rv"><span aria-disabled="true">${B(s.name)} <small>${B({ es: 'Próximamente', en: 'Coming soon' })}</small></span></li>`).join('')}
+        <li class="rv"><a href="${esc(E.playlist)}" target="_blank" rel="noopener">${B({ es: 'Playlist · Ecos de olvido', en: 'Playlist · Echoes of Oblivion' })} <small>Spotify ↗</small></a></li>
+      </ul>
+      <a class="pill rv" href="../index.html#inicio">←&nbsp;${B({ es: 'Volver al portafolio', en: 'Back to the portfolio' })}</a>
+    </div>
     <p class="legal">© 2026 llinas.design® · ${B({ es: 'Todos los derechos reservados', en: 'All rights reserved' })}</p>
   </section>`;
 
@@ -96,39 +102,119 @@
     document.title = l === 'en' ? 'Echoes of Oblivion — Llinas' : 'Ecos de olvido — Llinas';
     $('#barTitle').textContent = L(E.saga)[l];
     sws.forEach(s => s.setAttribute('aria-checked', String(l === 'en')));
-    document.querySelectorAll('img[data-alt-en]').forEach(im => { im.dataset.altEs = im.dataset.altEs || im.alt; im.alt = l === 'en' ? im.dataset.altEn : im.dataset.altEs; });
-    paintBook(); paintEcho();
+    paintBook(); paintEcho(); reveal();
   });
 
-  /* ---------- 01 · Entrada: cada toque suelta una onda y un eco ---------- */
-  const sun = $('#sun'), echo = $('#echo'), entry = $('#entrada');
-  let taps = 0, shown = -1;
+  /* ---------- 01 · Entrada ----------
+     Primero solo el círculo, que aparece despacio y late. Al tocarlo, los mensajes
+     llegan uno a uno; cuando terminan, aparecen la barra y el resto de la página.
+     Después, cada toque suelta una onda y vuelve a decir una de las frases. */
+  const sun = $('#sun'), echo = $('#echo'), entry = $('#entrada'), orbit = $('.orbit');
+  let shown = -1, taps = 0, playing = false;
+  const intro = html.classList.contains('intro');
   function paintEcho() { echo.innerHTML = shown < 0 ? '' : B(E.echoes[shown]); }
   function ripple() {
-    const r = document.createElement('span'); r.className = 'ring'; sun.parentNode.appendChild(r);
-    r.addEventListener('animationend', () => r.remove());
+    if (RM) return;
+    [0, 320].forEach(d => setTimeout(() => {
+      const r = document.createElement('span'); r.className = 'ring'; orbit.appendChild(r);
+      r.addEventListener('animationend', () => r.remove());
+    }, d));
+  }
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  async function say(i, keep) {
+    shown = i; echo.classList.remove('show', 'hide'); void echo.offsetWidth; paintEcho(); echo.classList.add('show');
+    const read = RM ? 1500 : 2200 + L(E.echoes[i])[I18N.lang].length * 55;
+    await wait(read);
+    if (!keep) { echo.classList.add('hide'); await wait(RM ? 0 : 1100); }
+  }
+  async function runIntro() {
+    playing = true; html.classList.add('reading');
+    for (let i = 0; i < E.echoes.length; i++) await say(i, i === E.echoes.length - 1);
+    html.classList.remove('intro', 'reading'); html.classList.add('opened');
+    playing = false; reveal();
   }
   sun.addEventListener('click', () => {
-    if (entry.classList.contains('done')) { $('#saga').scrollIntoView({ behavior: RM ? 'auto' : 'smooth' }); return; }
-    ripple(); entry.classList.add('touched');
+    if (dragged) { dragged = false; return; }   // fue un arrastre, no un toque
+    ripple();
+    if (html.classList.contains('intro')) { if (!playing) runIntro(); return; }
+    entry.classList.add('touched');
     shown = taps % E.echoes.length; taps++;
-    echo.classList.remove('show'); void echo.offsetWidth; paintEcho(); echo.classList.add('show');
-    if (taps === E.echoes.length) setTimeout(() => {
-      entry.classList.add('done');
-      setTimeout(() => { if (scrollY < innerHeight * .3) $('#saga').scrollIntoView({ behavior: RM ? 'auto' : 'smooth' }); }, 1300);
-    }, 2600);
+    echo.classList.remove('show', 'hide'); void echo.offsetWidth; paintEcho(); echo.classList.add('show');
   });
+  // Llegada deslizando desde el portafolio: el círculo continúa desde donde quedó la bolita
+  // (mismo punto, mismo tamaño) y crece hasta su lugar en un solo movimiento, sin saltos.
+  if (html.classList.contains('handoff')) {
+    const ho = $('#handoff');
+    requestAnimationFrame(() => {
+      const end = sun.getBoundingClientRect(), cs = getComputedStyle(html);
+      const sx = parseFloat(cs.getPropertyValue('--hx')), sy = parseFloat(cs.getPropertyValue('--hy')), ss = parseFloat(cs.getPropertyValue('--hs'));
+      Object.assign(ho.style, { left: end.left + 'px', top: end.top + 'px', width: end.width + 'px', height: end.height + 'px' });
+      const from = `translate(${sx - end.left}px, ${sy - end.top}px) scale(${ss / end.width})`;
+      const anim = ho.animate([{ transform: from }, { transform: 'none' }], { duration: RM ? 0 : 5000, easing: 'cubic-bezier(.45,0,.15,1)', fill: 'both' });
+      anim.finished.then(() => { html.classList.add('handed'); html.classList.remove('handoff'); ho.remove(); });
+    });
+  }
+  /* ---------- Después de las frases: el círculo se puede arrastrar por toda la página ----------
+     Mantiene su tamaño. Todo lo que queda debajo se ve blanco sobre el naranja (texto negro,
+     texto naranja y formas). Si se suelta y nadie lo toca por 7 s, vuelve solo a su lugar. */
+  let dragged = false, lens = null, lensBf = null, homeTimer = 0;
+  const HOME_MS = 7000;
+  function makeLens() {
+    const r = sun.getBoundingClientRect();
+    // dos piezas que se mueven juntas: el filtro de lo que hay detrás y el naranja que lo tiñe
+    lens = document.createElement('div'); lens.className = 'lens'; lens.setAttribute('aria-hidden', 'true');
+    lensBf = document.createElement('div'); lensBf.className = 'lens-bf'; lensBf.setAttribute('aria-hidden', 'true');
+    for (const el of [lensBf, lens]) Object.assign(el.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
+    document.body.appendChild(lensBf); document.body.appendChild(lens); sun.classList.add('lifted');
+    new MutationObserver(() => { if (!lensBf) return; lensBf.style.left = lens.style.left; lensBf.style.top = lens.style.top; lensBf.className = 'lens-bf' + (lens.classList.contains('home') ? ' home' : '') + (lens.classList.contains('drag') ? ' drag' : ''); })
+      .observe(lens, { attributes: true, attributeFilter: ['style', 'class'] });
+    lens.addEventListener('pointerdown', e => grab(e, lens));
+  }
+  function goHome() {
+    if (!lens) return;
+    const r = sun.getBoundingClientRect(), l = lens;
+    l.classList.add('home');
+    Object.assign(l.style, { left: r.left + 'px', top: r.top + 'px' });
+    setTimeout(() => { if (lens !== l) return; l.remove(); lensBf && lensBf.remove(); lens = null; lensBf = null; sun.classList.remove('lifted'); }, RM ? 0 : 1300);
+  }
+  function grab(e, from) {
+    if (html.classList.contains('intro') || e.button > 0) return;
+    clearTimeout(homeTimer);
+    const sx = e.clientX, sy = e.clientY;
+    let moving = false, ox = 0, oy = 0;
+    const startLeft = lens ? parseFloat(lens.style.left) : null, startTop = lens ? parseFloat(lens.style.top) : null;
+    if (lens) lens.classList.remove('home');
+    try { from.setPointerCapture(e.pointerId); } catch (_) {}
+    const move = ev => {
+      const dx = ev.clientX - sx, dy = ev.clientY - sy;
+      if (!moving && Math.hypot(dx, dy) < 6) return;
+      if (!moving) { moving = true; dragged = true; if (!lens) makeLens(); ox = parseFloat(lens.style.left); oy = parseFloat(lens.style.top); if (startLeft != null) { ox = startLeft; oy = startTop; } lens.classList.add('drag'); }
+      const w = lens.offsetWidth;
+      lens.style.left = Math.max(-w / 2, Math.min(innerWidth - w / 2, ox + dx)) + 'px';
+      lens.style.top = Math.max(-w / 2, Math.min(innerHeight - w / 2, oy + dy)) + 'px';
+    };
+    const up = () => {
+      from.removeEventListener('pointermove', move); from.removeEventListener('pointerup', up); from.removeEventListener('pointercancel', up);
+      if (lens) { lens.classList.remove('drag'); homeTimer = setTimeout(goHome, HOME_MS); }
+      if (!moving) dragged = false;
+    };
+    from.addEventListener('pointermove', move); from.addEventListener('pointerup', up); from.addEventListener('pointercancel', up);
+  }
+  sun.addEventListener('pointerdown', e => grab(e, sun));
+  // Esc salta la entrada (accesibilidad)
+  addEventListener('keydown', e => { if (e.key === 'Escape' && html.classList.contains('intro')) { html.classList.remove('intro', 'reading'); html.classList.add('opened'); reveal(); } });
 
   /* ---------- 02 · La saga ---------- */
   let sel = 0;
   const bks = [...document.querySelectorAll('.bk')];
   function paintBook() {
     const b = E.books[sel];
-    bks.forEach((k, i) => k.setAttribute('aria-selected', String(i === sel)));
-    $('#bkInfo').innerHTML = `<p class="bk-t">ECOS ${b.n} · ${B(b.title)}</p><p class="bk-l">${B(b.line)}</p><p class="bk-s">${b.available
+    bks.forEach((k, i) => { k.setAttribute('aria-selected', String(i === sel)); k.setAttribute('aria-label', `ECOS ${E.books[i].n} · ${L(E.books[i].title)[I18N.lang]}`); });
+    const info = $('#bkInfo');
+    info.innerHTML = `<p class="bk-t">ECOS ${b.n} · ${B(b.title)}</p><p class="bk-l">${B(b.line)}</p><p class="bk-s">${b.available
       ? `<a href="#reflejo">${B({ es: 'Disponible', en: 'Available' })} →</a>`
       : B({ es: 'Próximamente', en: 'Coming soon' })}</p>`;
-    bks.forEach((k, i) => k.setAttribute('aria-label', `ECOS ${E.books[i].n} · ${L(E.books[i].title)[I18N.lang]}`));
+    info.classList.remove('swap'); void info.offsetWidth; info.classList.add('swap');
   }
   bks.forEach((k, i) => {
     k.addEventListener('click', () => { sel = i; paintBook(); });
@@ -138,35 +224,18 @@
     });
   });
 
-  /* ---------- 03 · Reflejo: la sinopsis entra en espejo y se endereza al mirarla ---------- */
-  const mirrors = () => [...document.querySelectorAll(html.classList.contains('dark') ? '.en .mirror' : '.es .mirror')];
-  function mirror() {
-    const vh = innerHeight;
-    mirrors().forEach(p => {
-      if (p.matches(':hover') || p.classList.contains('clear')) { p.style.setProperty('--m', 1); return; }
-      const t = p.getBoundingClientRect().top;
-      const k = Math.max(0, Math.min(1, (vh * .92 - t) / (vh * .38)));
-      p.style.setProperty('--m', k);
-      if (k >= 1) p.classList.add('clear');
-    });
-  }
-  if (!RM) { addEventListener('scroll', () => requestAnimationFrame(mirror), { passive: true }); addEventListener('resize', mirror); I18N.on(mirror); mirror(); }
-  else html.classList.add('rm');
-
-  /* ---------- 04 · Anticipo: las frases llegan como ecos ---------- */
+  /* ---------- Todos los textos aparecen como ecos al hacer scroll ---------- */
   const io = 'IntersectionObserver' in window && !RM ? new IntersectionObserver(es => es.forEach(e => {
     if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); }
-  }), { rootMargin: '0px 0px -12% 0px' }) : null;
-  document.querySelectorAll('.echo-in').forEach(p => io ? io.observe(p) : p.classList.add('in'));
+  }), { rootMargin: '0px 0px -10% 0px' }) : null;
+  function reveal() { document.querySelectorAll('.rv:not(.in)').forEach(p => io ? io.observe(p) : p.classList.add('in')); }
 
   const more = $('#more'), cap = $('#cap1');
   more.addEventListener('click', () => {
     const open = cap.hidden;
     cap.hidden = !open; more.setAttribute('aria-expanded', String(open));
-    if (open) cap.scrollIntoView({ behavior: RM ? 'auto' : 'smooth', block: 'start' });
+    if (open) { reveal(); cap.scrollIntoView({ behavior: RM ? 'auto' : 'smooth', block: 'start' }); }
   });
-
-  I18N.apply();
 
   /* ---------- Música en eco ----------
      La canción del portafolio, lejana: retardo con repeticiones, filtro y una reverberación.
@@ -224,13 +293,8 @@
     if (m && m.vol > 0 && Date.now() - m.at < 15000) SND.play(m.t + (Date.now() - m.at) / 1000);
   } catch (e) {}
 
-  /* ---------- Llegada desde el portafolio (barra deslizable): aparece desde el negro ---------- */
-  let fromSlide = false;
-  try { fromSlide = sessionStorage.getItem('ecos-in') === '1'; sessionStorage.removeItem('ecos-in'); } catch (e) {}
-  if (fromSlide && !RM) {
-    const v = document.createElement('div'); v.className = 'veil-in'; document.body.appendChild(v);
-    html.classList.add('arrive');
-    requestAnimationFrame(() => requestAnimationFrame(() => { v.classList.add('off'); html.classList.add('arrived'); }));
-    setTimeout(() => v.remove(), 2200);
-  }
+
+  try { sessionStorage.removeItem('ecos-in'); } catch (e) {}
+
+  I18N.apply(); reveal();
 })();
