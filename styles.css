@@ -552,8 +552,8 @@ html.dark[data-bgk="white"] body:not(.in-intro):not(.in-game) .orb-ring{border-c
    con la velocidad y la flecha se va borrando hasta quedar un círculo limpio. */
 .eslide{--kx:0px;--kn:40px;--k:0;position:relative;display:block;height:calc(var(--kn) + 8px);border-radius:999px;background:#fff;color:var(--ink);
   box-shadow:inset 0 0 0 1px rgba(10,10,11,.16);touch-action:none;user-select:none;-webkit-user-select:none;overflow:hidden}
-.es-fill{position:absolute;left:4px;top:4px;bottom:4px;width:calc(var(--kx) + var(--kn));border-radius:999px;pointer-events:none;
-  background:linear-gradient(90deg,rgba(234,91,12,0),rgba(234,91,12,.14));opacity:calc(var(--k) * 2);transition:width .5s cubic-bezier(.2,.8,.2,1),opacity .5s}
+.es-fill{position:absolute;left:4px;top:4px;bottom:4px;width:calc(100% - 8px);border-radius:999px;pointer-events:none;transform-origin:0 50%;transform:scaleX(var(--fs,0));
+  background:linear-gradient(90deg,rgba(234,91,12,0),rgba(234,91,12,.14));opacity:calc(var(--k) * 2);transition:transform .5s cubic-bezier(.2,.8,.2,1),opacity .5s}
 .es-label{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:0 24px 0 calc(var(--kn) + 20px);pointer-events:none;
   font:500 11px/1 var(--text);letter-spacing:.24em;text-transform:uppercase;white-space:nowrap;opacity:calc(1 - var(--k) * 2);transition:opacity .4s}
 .es-label::after{content:'';display:inline-block;width:5px;height:5px;margin-left:12px;border-top:1.5px solid currentColor;border-right:1.5px solid currentColor;transform:rotate(45deg);opacity:.45}
@@ -565,24 +565,20 @@ html.dark[data-bgk="white"] body:not(.in-intro):not(.in-game) .orb-ring{border-c
 .eslide.drag .es-knob{cursor:grabbing;transition:none}
 .eslide.drag .es-fill,.eslide.drag .es-label{transition:none}
 /* pista al abrir el menú: la bolita recorre un tramo y vuelve */
-.eslide.es-hint .es-knob{animation:esSlide 2.2s cubic-bezier(.45,0,.2,1) both}
-.eslide.es-hint .es-label{animation:esLabel 2.2s ease both}
-@keyframes esSlide{0%,18%{translate:0 0}50%{translate:var(--hx,80px) 0}62%{translate:calc(var(--hx,80px) * .9) 0}90%,100%{translate:0 0}}
-@keyframes esLabel{0%,100%{opacity:1}35%,60%{opacity:.3}}
 .eslide.drag .es-knob,.eslide.done .es-knob,.eslide.drag .es-label{animation:none}
 .menu .m-ecos{margin-top:28px;max-width:440px}
 .orb-menu li.orb-ecos{justify-self:stretch}
 .orb-menu .orb-ecos .eslide{--kn:38px;width:100%;min-width:240px;box-shadow:0 0 0 1px rgba(0,0,0,.08),0 8px 24px rgba(0,0,0,.22)}
 .orb-menu .orb-ecos .es-label{padding-left:calc(var(--kn) + 16px);padding-right:18px}
 /* La bolita elevada (por encima del velo) y el velo blanco que cubre toda la página */
-.ecos-veil{position:fixed;inset:0;z-index:300;background:#fff;opacity:0;pointer-events:none}
+.ecos-veil{position:fixed;inset:0;z-index:300;background:#fff;opacity:0;pointer-events:none;will-change:opacity}
 .ecos-veil.back{transition:opacity .5s ease}
 html.to-ecos .ecos-veil{transition:opacity .6s ease;pointer-events:all}
 html.to-ecos .es-lift{transition:transform .5s cubic-bezier(.2,.8,.2,1)}
 .es-lift{position:fixed;z-index:301;border-radius:50%;background:var(--orange);color:var(--ink);display:grid;place-items:center;pointer-events:none;
   transform:translate(var(--x,0px),var(--y,0px)) scale(calc((1 + var(--k,0) * .18) * var(--sq,1)),calc((1 + var(--k,0) * .18) / var(--sq,1)));
-  transition:transform .12s ease-out}
+  will-change:transform}
 .es-lift svg{grid-area:1/1;opacity:calc(1 - var(--k,0) * 1.4);transform:translateX(calc(var(--k,0) * 5px))}
 .es-lift i{grid-area:1/1;width:22%;height:22%;border-radius:50%;background:var(--ink);opacity:0}
 .es-lift.back{transition:transform .5s cubic-bezier(.2,.8,.2,1)}
-@media (prefers-reduced-motion:reduce){.eslide.es-hint .es-knob,.eslide.es-hint .es-label{animation:none}.es-lift{transition:none}}
+@media (prefers-reduced-motion:reduce){.es-lift{transition:none}}
