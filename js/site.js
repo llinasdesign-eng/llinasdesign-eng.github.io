@@ -200,39 +200,43 @@
       location.href = 'ecos/index.html';
     }, reduce ? 0 : 750);
   }
-  const hintTimers = new Map();
-  function slideHint(scope, open) {
-    clearTimeout(hintTimers.get(scope)); clearInterval(hintTimers.get(scope + 'i'));
-    const bar = scope.querySelector('[data-eslide]');
-    if (!bar || !open || reduce) { bar && bar.classList.remove('es-hint'); return; }
-    const run = () => { if (bar.classList.contains('drag') || bar.classList.contains('done')) return; const kn = bar.querySelector('.es-knob'); bar.style.setProperty('--hx', Math.round((bar.clientWidth - kn.offsetWidth - 8) * .38) + 'px'); bar.classList.remove('es-hint'); void bar.offsetWidth; bar.classList.add('es-hint'); };
-    hintTimers.set(scope, setTimeout(run, 650));
-    hintTimers.set(scope + 'i', setInterval(run, 6000));
-  }
+  // Sin animación de pista en el botón de Ecos: queda quieto hasta que se desliza
+  function slideHint(scope) { const bar = scope.querySelector('[data-eslide]'); if (bar) bar.classList.remove('es-hint'); }
   function wireSlides(scope) {
     scope.querySelectorAll('[data-eslide]').forEach(bar => {
       if (bar.dataset.wired) return; bar.dataset.wired = '1';
       const knob = bar.querySelector('.es-knob');
-      let x0 = 0, dx = 0, max = 0, drag = false, done = false, lastX = 0, sq = 1, raf = 0;
+      let x0 = 0, dx = 0, max = 0, fw = 1, kw = 40, drag = false, done = false, lastX = 0, sq = 1, frame = 0, settle = 0;
       const span = () => bar.clientWidth - knob.offsetWidth - 8;
-      const set = k => { bar.style.setProperty('--kx', k * span() + 'px'); bar.style.setProperty('--k', k); knob.setAttribute('aria-valuenow', String(Math.round(k * 100))); };
-      const finish = () => { if (done) return; done = true; bar.classList.add('done'); set(1); toEcos(knob); };
+      // Medidas solo al empezar (no en cada movimiento): así el arrastre no obliga a recalcular la página
+      const measure = () => { max = span(); fw = Math.max(1, bar.clientWidth - 8); kw = knob.offsetWidth; };
+      const set = k => {
+        const kx = k * max;
+        bar.style.setProperty('--kx', kx + 'px'); bar.style.setProperty('--k', k);
+        bar.style.setProperty('--fs', ((kx + kw) / fw).toFixed(4));
+        knob.setAttribute('aria-valuenow', String(Math.round(k * 100)));
+      };
+      const finish = () => { if (done) return; done = true; if (!max) measure(); bar.classList.add('done'); set(1); toEcos(knob); };
       knob.addEventListener('pointerdown', e => {
         if (done) return; e.preventDefault(); e.stopPropagation();
-        bar.classList.remove('es-hint');
-        drag = true; x0 = e.clientX; dx = 0; lastX = 0; max = span();
+        drag = true; x0 = e.clientX; dx = 0; lastX = 0; measure();
         bar.classList.add('drag'); knob.setPointerCapture(e.pointerId); liftStart(knob); XF.begin();
       });
+      // Un solo dibujo por cuadro, con la última posición del dedo
+      const paint = () => {
+        frame = 0; if (!drag) return;
+        const k = max ? dx / max : 0;
+        const v = Math.abs(dx - lastX); lastX = dx; sq = Math.min(1.18, 1 + v * .01);   // se estira un poco con la velocidad
+        set(k); liftMove(dx, k, sq);
+        clearTimeout(settle); settle = setTimeout(() => drag && liftMove(dx, k, 1), 90);   // y vuelve a su forma al frenar
+      };
       knob.addEventListener('pointermove', e => {
         if (!drag) return;
-        dx = Math.max(0, Math.min(max, e.clientX - x0)); const k = max ? dx / max : 0;
-        // la bolita se estira un poco con la velocidad y vuelve a su forma al frenar
-        const v = Math.abs(dx - lastX); lastX = dx; sq = Math.min(1.22, 1 + v * .012);
-        set(k); liftMove(dx, k, sq);
-        cancelAnimationFrame(raf); raf = requestAnimationFrame(() => setTimeout(() => drag && liftMove(dx, k, 1), 90));
+        dx = Math.max(0, Math.min(max, e.clientX - x0));
+        if (!frame) frame = requestAnimationFrame(paint);
       });
       const up = () => {
-        if (!drag) return; drag = false; bar.classList.remove('drag');
+        if (!drag) return; drag = false; bar.classList.remove('drag'); cancelAnimationFrame(frame); frame = 0; clearTimeout(settle);
         if (max && dx / max > .72) finish(); else { set(0); liftCancel(knob); }
       };
       knob.addEventListener('pointerup', up); knob.addEventListener('pointercancel', up);
