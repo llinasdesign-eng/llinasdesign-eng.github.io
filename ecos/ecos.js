@@ -278,15 +278,24 @@
     const clamp = v => Math.max(0, Math.min(1, v));
     let v = (() => { try { const x = parseFloat(localStorage.getItem('ecos-vol')); return isNaN(x) ? .8 : clamp(x); } catch (e) { return .8; } })();
     function paintVol() { slider.value = v; slider.style.setProperty('--v', v * 100 + '%'); }
+    // En computador y Android el volumen se maneja en el propio audio (siempre suena).
+    // Solo en iPhone/iPad, donde el audio no deja cambiar su volumen, se usa Web Audio.
+    const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    let rampT = 0;
     function build() {
       if (audio) return;
       audio = new Audio('audio/ecos-de-olvido.m4a'); audio.loop = true; audio.preload = 'auto';
-      try { ac = new (window.AudioContext || window.webkitAudioContext)(); const src = ac.createMediaElementSource(audio); g = ac.createGain(); g.gain.value = 0; src.connect(g); g.connect(ac.destination); }
+      if (IOS) try { ac = new (window.AudioContext || window.webkitAudioContext)(); const src = ac.createMediaElementSource(audio); g = ac.createGain(); g.gain.value = 0; src.connect(g); g.connect(ac.destination); }
       catch (e) { ac = null; }
+      if (!ac) audio.volume = 0;
     }
     function ramp(to, sec, from) {
-      if (ac) { const now = ac.currentTime; g.gain.cancelScheduledValues(now); g.gain.setValueAtTime(from != null ? from : g.gain.value, now); g.gain.linearRampToValueAtTime(to, now + sec); }
-      else if (audio) audio.volume = clamp(to);
+      if (ac) { const now = ac.currentTime; g.gain.cancelScheduledValues(now); g.gain.setValueAtTime(from != null ? from : g.gain.value, now); g.gain.linearRampToValueAtTime(to, now + sec); return; }
+      if (!audio) return;
+      clearTimeout(rampT);
+      const a = from != null ? from : audio.volume, b = clamp(to), t0 = performance.now(), ms = sec * 1000;
+      const step = () => { const k = Math.min(1, (performance.now() - t0) / ms); audio.volume = clamp(a + (b - a) * k); if (k < 1) rampT = setTimeout(step, 30); };
+      step();
     }
     function paint() { btn.setAttribute('aria-pressed', String(on)); btn.classList.toggle('on', on); }
     // Si el navegador no deja sonar sin un toque, la música arranca con el primer toque o tecla en Ecos.
@@ -323,11 +332,11 @@
     }
     const touch = matchMedia('(hover:none)').matches;
     function openPop() { if (!touch) return; box.classList.add('open'); clearTimeout(closeT); closeT = setTimeout(() => box.classList.remove('open'), 3500); }
-    btn.addEventListener('click', e => { e.stopPropagation(); on ? stop() : play(); openPop(); });
+    btn.addEventListener('click', e => { e.stopPropagation(); (on && !btn.classList.contains('ask')) ? stop() : play(); openPop(); });
     slider.addEventListener('input', () => {
       v = clamp(+slider.value); paintVol(); try { localStorage.setItem('ecos-vol', v); } catch (e) {}
       if (on && !btn.classList.contains('ask') && ac) { g.gain.cancelScheduledValues(ac.currentTime); g.gain.setTargetAtTime(v, ac.currentTime, .03); }
-      else if (on && audio && !ac) audio.volume = v;
+      else if (on && audio && !ac) { clearTimeout(rampT); audio.volume = v; }
       openPop();
     });
     document.addEventListener('pointerdown', e => { if (touch && !box.contains(e.target)) box.classList.remove('open'); });
