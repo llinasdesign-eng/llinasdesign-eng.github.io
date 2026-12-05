@@ -529,29 +529,6 @@ html.dark[data-bgk="white"] body:not(.in-intro):not(.in-game) .orb-ring{border-c
 }
 @media (prefers-reduced-motion:reduce){.m-panel.enter *{animation:none!important}.m-line i{transition:none}}
 
-/* ---------- Ecos de olvido: barra para deslizar (índice y menú del círculo) ---------- */
-.eslide{--k:0;--eo:#D16E00;position:relative;display:block;height:60px;border-radius:999px;border:2px solid currentColor;overflow:hidden;
-  touch-action:none;user-select:none;-webkit-user-select:none;background:transparent}
-.es-fill{position:absolute;left:28px;right:28px;top:50%;height:2px;margin-top:-1px;background:var(--eo);transform-origin:0 50%;transform:scaleX(var(--k));transition:transform .45s cubic-bezier(.2,.8,.2,1)}
-.es-label{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:0 64px;font:400 clamp(18px,2.6vw,26px)/1 var(--display);text-transform:uppercase;
-  letter-spacing:.02em;white-space:nowrap;opacity:calc(1 - var(--k) * 1.6);pointer-events:none;transition:opacity .45s}
-.es-knob{position:absolute;top:4px;left:4px;width:48px;height:48px;border-radius:50%;background:var(--eo);color:#000;display:grid;place-items:center;cursor:grab;
-  transform:translateX(var(--kx,0px));transition:transform .45s cubic-bezier(.2,.8,.2,1);font:600 18px/1 var(--text)}
-.eslide.drag .es-knob,.eslide.drag .es-fill,.eslide.drag .es-label{transition:none}
-.eslide.drag .es-knob{cursor:grabbing}
-.es-knob:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
-.es-knob i{font-style:normal;animation:esNudge 2.2s ease-in-out infinite}
-@keyframes esNudge{0%,60%,100%{transform:none}30%{transform:translateX(4px)}}
-.eslide.done .es-knob i{animation:none;opacity:0}
-.menu .m-ecos{margin-top:22px;max-width:560px}
-.orb-menu .orb-ecos .eslide{width:min(300px,78vw);height:50px;background:#fff;color:var(--ink);border-width:0;box-shadow:0 6px 24px rgba(0,0,0,.12)}
-.orb-menu .orb-ecos .es-knob{width:42px;height:42px}
-.orb-menu .orb-ecos .es-label{font-size:16px;padding:0 20px 0 56px}
-/* Desvanecido hacia la entrada de Ecos */
-.ecos-veil{position:fixed;inset:0;z-index:200;background:#fff;opacity:0;pointer-events:all;transition:opacity 1.4s cubic-bezier(.4,0,.2,1)}
-.ecos-veil.on{opacity:1}
-html.to-ecos .site,html.to-ecos .orb,html.to-ecos .orb-menu,html.to-ecos .menu{filter:blur(6px);transition:filter 1.4s ease}
-@media (prefers-reduced-motion:reduce){.ecos-veil{transition:none}html.to-ecos .site{filter:none}}
 
 /* Menú del círculo: «Redes» agrupa Instagram · Diseño, Instagram · Fotografía y LinkedIn */
 .orb-menu .orb-grp .m-caret{margin-left:4px;width:12px;height:12px;position:relative;flex:none}
@@ -569,29 +546,43 @@ html.to-ecos .site,html.to-ecos .orb,html.to-ecos .orb-menu,html.to-ecos .menu{f
 .orb-menu .orb-sub a{width:100%;justify-content:flex-start}
 .orb-menu .orb-sub a>span:last-of-type{margin-right:auto}
 
-/* Ecos de olvido: la barra resalta (negra, entre botones blancos) e invita a deslizar.
-   Pista: al abrir el menú (y cada 6 s si sigue abierto) la bolita se desliza un tramo
-   hacia la derecha y vuelve. */
-.eslide{background:var(--ink);color:#fff;border-color:var(--ink)}
-.es-fill{background:#D16E00}
-.es-label{padding:0 56px 0 72px;color:#fff;transition:opacity .45s}
-.es-rail{position:absolute;left:30px;right:22px;top:50%;height:2px;margin-top:-1px;pointer-events:none;opacity:0;
-  background-image:radial-gradient(circle,#D16E00 1.2px,transparent 1.6px);background-size:10px 2px;background-repeat:repeat-x;
-  clip-path:inset(0 100% 0 0)}
-.es-rail::after{content:'';position:absolute;right:-2px;top:50%;width:7px;height:7px;margin-top:-4px;border-top:2px solid #D16E00;border-right:2px solid #D16E00;transform:rotate(45deg)}
-.es-rail{display:none}
-@keyframes esRail{0%{opacity:0;clip-path:inset(0 100% 0 0)}15%{opacity:.9}55%{opacity:.9;clip-path:inset(0 0 0 0)}100%{opacity:0;clip-path:inset(0 0 0 0)}}
-.eslide.es-hint .es-label{animation:esLabel 2.2s ease both}
-@keyframes esLabel{0%,100%{opacity:1}30%,60%{opacity:.35}}
-.es-knob{translate:0 0}
+/* ---------- Ecos de olvido: barra para deslizar (Índice y menú del círculo) ----------
+   Sutil: carril fino con borde de 1 px, texto pequeño y espaciado, y la bolita naranja.
+   Al arrastrar, la bolita se separa del menú (por encima del velo blanco), se estira un poco
+   con la velocidad y la flecha se va borrando hasta quedar un círculo limpio. */
+.eslide{--kx:0px;--kn:40px;--k:0;position:relative;display:block;height:calc(var(--kn) + 8px);border-radius:999px;background:#fff;color:var(--ink);
+  box-shadow:inset 0 0 0 1px rgba(10,10,11,.16);touch-action:none;user-select:none;-webkit-user-select:none;overflow:hidden}
+.es-fill{position:absolute;left:4px;top:4px;bottom:4px;width:calc(var(--kx) + var(--kn));border-radius:999px;pointer-events:none;
+  background:linear-gradient(90deg,rgba(234,91,12,0),rgba(234,91,12,.14));opacity:calc(var(--k) * 2);transition:width .5s cubic-bezier(.2,.8,.2,1),opacity .5s}
+.es-label{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:0 24px 0 calc(var(--kn) + 20px);pointer-events:none;
+  font:500 11px/1 var(--text);letter-spacing:.24em;text-transform:uppercase;white-space:nowrap;opacity:calc(1 - var(--k) * 2);transition:opacity .4s}
+.es-label::after{content:'';display:inline-block;width:5px;height:5px;margin-left:12px;border-top:1.5px solid currentColor;border-right:1.5px solid currentColor;transform:rotate(45deg);opacity:.45}
+.es-knob{position:absolute;left:4px;top:4px;width:var(--kn);height:var(--kn);border-radius:50%;background:var(--orange);color:var(--ink);display:grid;place-items:center;cursor:grab;
+  transform:translateX(var(--kx));translate:0 0;transition:transform .5s cubic-bezier(.2,.8,.2,1),scale .25s,opacity .15s}
+.es-knob svg,.es-lift svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.es-knob:hover{scale:1.06}
+.es-knob:focus-visible{outline:2px solid var(--orange);outline-offset:3px}
+.eslide.drag .es-knob{cursor:grabbing;transition:none}
+.eslide.drag .es-fill,.eslide.drag .es-label{transition:none}
+/* pista al abrir el menú: la bolita recorre un tramo y vuelve */
 .eslide.es-hint .es-knob{animation:esSlide 2.2s cubic-bezier(.45,0,.2,1) both}
-@keyframes esSlide{0%,18%{translate:0 0}50%{translate:var(--hx,90px) 0}62%{translate:calc(var(--hx,90px) * .88) 0}90%,100%{translate:0 0}}
-.es-knob i{animation:none}
-.eslide.drag .es-knob,.eslide.done .es-knob,.eslide.drag .es-rail,.eslide.done .es-rail,.eslide.drag .es-label{animation:none}
-.eslide.drag .es-rail,.eslide.done .es-rail{opacity:0}
-.orb-menu .orb-ecos .eslide{background:var(--ink);color:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.08),0 10px 28px rgba(0,0,0,.28)}
-.orb-menu .orb-ecos .es-label{padding:0 20px 0 60px}
-.orb-menu .orb-ecos .es-rail{left:26px;right:18px}
-.menu .m-ecos .eslide{height:64px}
-.menu .m-ecos .es-label{font-size:clamp(22px,3vw,30px)}
-@media (prefers-reduced-motion:reduce){.eslide.es-hint .es-knob,.eslide.es-hint .es-rail,.eslide.es-hint .es-label{animation:none}}
+.eslide.es-hint .es-label{animation:esLabel 2.2s ease both}
+@keyframes esSlide{0%,18%{translate:0 0}50%{translate:var(--hx,80px) 0}62%{translate:calc(var(--hx,80px) * .9) 0}90%,100%{translate:0 0}}
+@keyframes esLabel{0%,100%{opacity:1}35%,60%{opacity:.3}}
+.eslide.drag .es-knob,.eslide.done .es-knob,.eslide.drag .es-label{animation:none}
+.menu .m-ecos{margin-top:28px;max-width:440px}
+.orb-menu li.orb-ecos{justify-self:stretch}
+.orb-menu .orb-ecos .eslide{--kn:38px;width:100%;min-width:240px;box-shadow:0 0 0 1px rgba(0,0,0,.08),0 8px 24px rgba(0,0,0,.22)}
+.orb-menu .orb-ecos .es-label{padding-left:calc(var(--kn) + 16px);padding-right:18px}
+/* La bolita elevada (por encima del velo) y el velo blanco que cubre toda la página */
+.ecos-veil{position:fixed;inset:0;z-index:300;background:#fff;opacity:0;pointer-events:none}
+.ecos-veil.back{transition:opacity .5s ease}
+html.to-ecos .ecos-veil{transition:opacity .6s ease;pointer-events:all}
+html.to-ecos .es-lift{transition:transform .5s cubic-bezier(.2,.8,.2,1)}
+.es-lift{position:fixed;z-index:301;border-radius:50%;background:var(--orange);color:var(--ink);display:grid;place-items:center;pointer-events:none;
+  transform:translate(var(--x,0px),var(--y,0px)) scale(calc((1 + var(--k,0) * .18) * var(--sq,1)),calc((1 + var(--k,0) * .18) / var(--sq,1)));
+  transition:transform .12s ease-out}
+.es-lift svg{grid-area:1/1;opacity:calc(1 - var(--k,0) * 1.4);transform:translateX(calc(var(--k,0) * 5px))}
+.es-lift i{grid-area:1/1;width:22%;height:22%;border-radius:50%;background:var(--ink);opacity:0}
+.es-lift.back{transition:transform .5s cubic-bezier(.2,.8,.2,1)}
+@media (prefers-reduced-motion:reduce){.eslide.es-hint .es-knob,.eslide.es-hint .es-label{animation:none}.es-lift{transition:none}}
